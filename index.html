@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.10">
+<meta name="lumaky-version" content="1.11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -182,7 +182,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.10" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.11" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -378,13 +378,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.10" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.11" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.10" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.11" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -392,7 +392,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.10"></script>
+<script src="lib/qrcode.js?v=1.11"></script>
 <script>
 (function () {
 'use strict';
@@ -416,7 +416,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.10';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.11';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -426,11 +426,62 @@ function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); });
 function baseSite() { return location.origin + location.pathname; }
 function lienSession(code) { return baseSite() + '#s=' + code; }
 function lienPhoto(code, id) { return baseSite() + '#p=' + code + '.' + id; }
-function urlImage(code, id, dl) { return API + '?a=image&code=' + code + '&id=' + id + (dl ? '&dl=1' : ''); }
-// Adresse distincte pour fetch() : évite de réutiliser une image gardée en cache sans l'en-tête CORS
-function urlImageFetch(code, id) { return API + '?a=image&code=' + code + '&id=' + id + '&f=1'; }
-function urlMini(code, id) { return API + '?a=image&code=' + code + '&id=' + id + '&mini=1'; }
+var ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sans 0, O, 1, I, L
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+
+// ---------------------------------------------------------------- Chiffrement
+// Le serveur ne voit jamais le code de la session. Le navigateur en tire, avec PBKDF2 :
+//  - un identifiant de 64 caractères, qui nomme la session sur le serveur ;
+//  - une clé AES-GCM, qui chiffre chaque montage avant l'envoi.
+// Fichier chiffré : 'LMK1' + 12 octets d'IV + données AES-GCM.
+var ITERATIONS = 200000;
+var secretsSessions = {};
+function secrets(code) {
+  if (!secretsSessions[code]) {
+    var enc = new TextEncoder();
+    secretsSessions[code] = crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits'])
+      .then(function (base) {
+        return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('lumaky-v1'), iterations: ITERATIONS, hash: 'SHA-256' }, base, 512);
+      }).then(function (bits) {
+        var o = new Uint8Array(bits);
+        var id = Array.prototype.map.call(o.slice(0, 32), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        return crypto.subtle.importKey('raw', o.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt'])
+          .then(function (cle) { return { id: id, cle: cle }; });
+      });
+    secretsSessions[code].catch(function () { delete secretsSessions[code]; });
+  }
+  return secretsSessions[code];
+}
+var ENTETE = new Uint8Array([76, 77, 75, 49]); // 'LMK1'
+function chiffrer(code, blob) {
+  return Promise.all([secrets(code), blob.arrayBuffer()]).then(function (r) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, r[0].cle, r[1])
+      .then(function (ct) { return new Blob([ENTETE, iv, ct], { type: 'application/octet-stream' }); });
+  });
+}
+function dechiffrer(code, buf) {
+  var o = new Uint8Array(buf);
+  if (o.length < 32 || o[0] !== 76 || o[1] !== 77 || o[2] !== 75 || o[3] !== 49) return Promise.reject(new Error('illisible'));
+  return secrets(code).then(function (s) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: o.slice(4, 16) }, s.cle, o.slice(16));
+  }).then(function (clair) { return new Blob([clair], { type: 'image/jpeg' }); },
+          function () { throw new Error('illisible'); });
+}
+// Télécharge une image de la session et la déchiffre (Blob JPEG)
+function chargerImage(code, id, mini) {
+  return secrets(code).then(function (s) {
+    return fetch(API + '?a=image&s=' + s.id + '&id=' + id + (mini ? '&mini=1' : ''));
+  }).then(function (r) {
+    if (!r.ok) { var e = new Error('image ' + r.status); e.statut = r.status; throw e; }
+    return r.arrayBuffer();
+  }).then(function (buf) { return dechiffrer(code, buf); });
+}
+function codeAuHasard() {
+  var o = crypto.getRandomValues(new Uint8Array(6)), c = '';
+  for (var i = 0; i < 6; i++) c += ALPHABET[o[i] % ALPHABET.length];
+  return c;
+}
 
 function memoire() {
   try { var m = JSON.parse(localStorage.getItem('lumaky.v1') || '{}'); return (m && typeof m === 'object') ? m : {}; }
@@ -460,6 +511,14 @@ function appel(action, opts) {
       if (!r.ok) { var e = new Error(j.erreur || ('erreur ' + r.status)); e.statut = r.status; throw e; }
       return j;
     });
+  });
+}
+
+// Appel à l'API pour une session : ajoute l'identifiant tiré du code
+function appelS(action, code, opts) {
+  opts = opts || {};
+  return secrets(code).then(function (s) {
+    return appel(action, { query: '&s=' + s.id + (opts.query || ''), form: opts.form });
   });
 }
 
@@ -539,7 +598,7 @@ document.querySelectorAll('[data-aller]').forEach(function (b) {
 function avecFormat(code, suite) {
   var f = (memoire().formats || {})[code];
   if (f) { etat.format = f; suite(); return; }
-  appel('session', { query: '&code=' + code }).then(function (j) { noterFormat(code, j.format); suite(); })
+  appelS('session', code).then(function (j) { noterFormat(code, j.format); suite(); })
     .catch(function (e) { if (e.statut === 404) sessionFinie(code); else { etat.format = 'vertical'; suite(); } });
 }
 function noterFormat(code, f) {
@@ -560,7 +619,15 @@ function vueAccueil() {
 $('b-reprendre').addEventListener('click', function () { aller('#s=' + memoire().derniere); });
 function creer(format, b) {
   b.disabled = true; message('m-accueil', 'Création…');
-  appel('creer', { form: { format: format } }).then(function (j) {
+  var essais = 0;
+  function essai() {
+    var code = codeAuHasard();
+    return appelS('creer', code, { form: { format: format } }).then(function (j) { j.code = code; return j; }, function (e) {
+      if (e.statut === 409 && ++essais < 5) return essai();   // code déjà pris : on en tire un autre
+      throw e;
+    });
+  }
+  essai().then(function (j) {
     memoriser(function (m) { m.admins = m.admins || {}; m.admins[j.code] = j.admin; m.nouvelle = j.code; });
     noterFormat(j.code, j.format);
     aller('#s=' + j.code);
@@ -573,7 +640,7 @@ function rejoindre() {
   var code = $('i-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!CODE_RE.test(code)) { message('m-accueil', 'Le code fait 6 caractères.', true); return; }
   message('m-accueil', 'Recherche…');
-  appel('session', { query: '&code=' + code }).then(function () { aller('#s=' + code); })
+  appelS('session', code).then(function () { aller('#s=' + code); })
     .catch(function (e) { message('m-accueil', texteErreur(e), true); });
 }
 $('b-rejoindre').addEventListener('click', rejoindre);
@@ -601,7 +668,7 @@ function vueSession() {
   var f = (memoire().formats || {})[code];
   function ecrireFormat(f) { $('t-format').textContent = f === 'horizontal' ? 'Format horizontal : 3 photos verticales côte à côte' : 'Format vertical : 3 photos horizontales empilées'; }
   $('t-format').textContent = ''; if (f) ecrireFormat(f);
-  appel('session', { query: '&code=' + code }).then(function (j) { noterFormat(code, j.format); ecrireFormat(j.format); }).catch(function (e) {
+  appelS('session', code).then(function (j) { noterFormat(code, j.format); ecrireFormat(j.format); }).catch(function (e) {
     if (e.statut === 404) sessionFinie(code);
   });
 }
@@ -613,7 +680,7 @@ $('b-reglages-admin').addEventListener('click', function () { montrer('admin'); 
 $('b-admin').addEventListener('click', function () {
   var code = etat.code, admin = $('i-admin').value.trim().toUpperCase();
   if (!admin) return;
-  appel('admin', { form: { code: code, admin: admin } }).then(function (j) {
+  appelS('admin', code, { form: { admin: admin } }).then(function (j) {
     if (!j.ok) { message('m-admin', 'Code admin incorrect.', true); return; }
     memoriser(function (m) { m.admins = m.admins || {}; m.admins[code] = admin; });
     aller('#s=' + code + '&r=reglages');
@@ -628,7 +695,7 @@ function vueReglages() {
   $('t-code-r').textContent = code; $('t-code-r2').textContent = code; $('t-admin-r').textContent = admin;
   message('m-reglages', ''); message('m-zip', ''); message('m-cloturer', '');
   confirmeCloture = false; $('b-cloturer').disabled = false; $('b-cloturer').textContent = 'Clôturer la session et effacer les photos';
-  appel('liste', { query: '&code=' + code }).then(function (j) {
+  appelS('liste', code).then(function (j) {
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     afficherGalerie(code, j.photos);
   }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
@@ -637,34 +704,54 @@ function compterPhotos(n) {
   $('t-nb-photos').textContent = n === 0 ? 'Aucune photo pour l\'instant.' : (n === 1 ? '1 montage dans la session.' : n + ' montages dans la session.');
   $('b-zip').disabled = n === 0;
 }
-// Galerie des réglages : toucher une photo pour la voir en grand et la supprimer
+// Galerie des réglages : toucher une photo pour la voir en grand et la supprimer.
+// Les miniatures sont déchiffrées dans le navigateur, 4 à la fois.
 function afficherGalerie(code, photos) {
   var g = $('galerie'); g.innerHTML = '';
   g.classList.toggle('paysage', photos.length > 0 && photos[0].l > photos[0].h);
   compterPhotos(photos.length);
+  var urls = [], file = [], vivant = true;
+  sorties.push(function () { vivant = false; urls.forEach(function (u) { URL.revokeObjectURL(u); }); });
   photos.slice().reverse().forEach(function (ph) {
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-id', ph.id);
-    var i = document.createElement('img'); i.loading = 'lazy'; i.alt = ''; i.src = urlMini(code, ph.id);
+    var i = document.createElement('img'); i.alt = '';
     b.appendChild(i); b.addEventListener('click', function () { ouvrirVision(code, ph.id); });
-    g.appendChild(b);
+    g.appendChild(b); file.push({ id: ph.id, img: i });
   });
+  function suivante() {
+    if (!vivant || !file.length) return;
+    var t = file.shift();
+    chargerImage(code, t.id, true).then(function (blob) {
+      if (!vivant) return;
+      var u = URL.createObjectURL(blob); urls.push(u); t.img.src = u;
+    }).catch(function () {}).then(suivante);
+  }
+  for (var k = 0; k < 4; k++) suivante();
 }
-var vision = { id: null, confirme: false };
+var vision = { id: null, confirme: false, url: null };
 function ouvrirVision(code, id) {
   vision.id = id; vision.confirme = false;
-  $('img-vision').src = urlImage(code, id);
+  $('img-vision').removeAttribute('src');
+  chargerImage(code, id).then(function (blob) {
+    if (vision.id !== id) return;
+    if (vision.url) URL.revokeObjectURL(vision.url);
+    vision.url = URL.createObjectURL(blob); $('img-vision').src = vision.url;
+  }).catch(function () { message('m-vision', 'Photo illisible.', true); });
   $('b-vision-suppr').textContent = 'Supprimer'; $('b-vision-suppr').disabled = false;
   message('m-vision', '');
   $('visionneuse').hidden = false;
 }
-function fermerVision() { $('visionneuse').hidden = true; $('img-vision').removeAttribute('src'); vision.id = null; }
+function fermerVision() {
+  $('visionneuse').hidden = true; $('img-vision').removeAttribute('src'); vision.id = null;
+  if (vision.url) { URL.revokeObjectURL(vision.url); vision.url = null; }
+}
 $('b-vision-fermer').addEventListener('click', fermerVision);
 $('b-vision-suppr').addEventListener('click', function () {
   var code = etat.code, id = vision.id, b = this;
   if (!id) return;
   if (!vision.confirme) { vision.confirme = true; b.textContent = 'Confirmer la suppression'; message('m-vision', 'La photo disparaîtra aussi du diaporama et du QR code.'); return; }
   b.disabled = true; message('m-vision', 'Suppression…');
-  appel('supprimer', { form: { code: code, admin: adminConnu(code), id: id } }).then(function (j) {
+  appelS('supprimer', code, { form: { admin: adminConnu(code), id: id } }).then(function (j) {
     var el = $('galerie').querySelector('[data-id="' + id + '"]'); if (el) el.remove();
     compterPhotos(j.n);
     fermerVision();
@@ -674,7 +761,7 @@ $('b-enregistrer-r').addEventListener('click', function () {
   var code = etat.code;
   var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value };
   message('m-reglages', 'Enregistrement…');
-  appel('reglages', { form: { code: code, admin: adminConnu(code), reglages: JSON.stringify(r) } }).then(function (j) {
+  appelS('reglages', code, { form: { admin: adminConnu(code), reglages: JSON.stringify(r) } }).then(function (j) {
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     message('m-reglages', 'Enregistré. Les photomatons et diaporamas l\'appliquent tout seuls.');
   }).catch(function (e) { message('m-reglages', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
@@ -682,16 +769,13 @@ $('b-enregistrer-r').addEventListener('click', function () {
 $('b-zip').addEventListener('click', function () {
   var code = etat.code, b = this; b.disabled = true;
   message('m-zip', 'Préparation…');
-  appel('liste', { query: '&code=' + code }).then(function (j) {
+  appelS('liste', code).then(function (j) {
     var photos = j.photos, fichiers = [], i = 0;
     function suivant() {
       if (i >= photos.length) return Promise.resolve();
       var ph = photos[i];
       message('m-zip', 'Téléchargement ' + (i + 1) + ' / ' + photos.length + '…');
-      return fetch(urlImageFetch(code, ph.id), { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) throw new Error('image ' + ph.id);
-        return r.arrayBuffer();
-      }).then(function (buf) {
+      return chargerImage(code, ph.id).then(function (b) { return b.arrayBuffer(); }).then(function (buf) {
         i++;
         fichiers.push({ nom: 'lumaky-' + code + '-' + String(i).padStart(3, '0') + '.jpg', data: new Uint8Array(buf), date: new Date(ph.t * 1000) });
         return suivant();
@@ -728,7 +812,7 @@ $('b-cloturer').addEventListener('click', function () {
     return;
   }
   b.disabled = true; message('m-cloturer', 'Effacement…');
-  appel('cloturer', { form: { code: code, admin: adminConnu(code) } }).then(function () { sessionFinie(code); })
+  appelS('cloturer', code, { form: { admin: adminConnu(code) } }).then(function () { sessionFinie(code); })
     .catch(function (e) { b.disabled = false; message('m-cloturer', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
 });
 
@@ -837,14 +921,22 @@ function monter(photos) {
       var h = Math.min(F.logoH || M.logoH, logo.naturalHeight), l = Math.round(logo.naturalWidth * h / logo.naturalHeight);
       x.drawImage(logo, Math.round((F.l - l) / 2), Math.round(basPhotos + (F.h - basPhotos - h) / 2), l, h);
     }
-    return new Promise(function (r) { c.toBlob(function (b) { r(b); }, 'image/jpeg', 0.9); });
+    // Miniature (480 px sur le grand côté) pour la galerie des réglages
+    var k = 480 / Math.max(F.l, F.h), mc = document.createElement('canvas');
+    mc.width = Math.round(F.l * k); mc.height = Math.round(F.h * k);
+    var mx = mc.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(c, 0, 0, mc.width, mc.height);
+    function enJpeg(cv, q) { return new Promise(function (r) { cv.toBlob(function (b) { r(b); }, 'image/jpeg', q); }); }
+    return Promise.all([enJpeg(c, 0.9), enJpeg(mc, 0.8)]).then(function (b) { return { blob: b[0], mini: b[1], l: F.l, h: F.h }; });
   });
 }
-function envoyer(code, blob) {
-  var essais = 0;
+// Envoi d'un montage : chiffré dans le navigateur, avec sa miniature
+function envoyer(code, m) {
+  var essais = 0, pret = Promise.all([chiffrer(code, m.blob), chiffrer(code, m.mini)]);
   function essai() {
     essais++;
-    return appel('envoyer', { form: { code: code, image: blob } }).catch(function (e) {
+    return pret.then(function (c) {
+      return appelS('envoyer', code, { form: { image: c[0], mini: c[1], l: m.l, h: m.h } });
+    }).catch(function (e) {
       if (essais >= 3 || (e.statut && e.statut < 500 && e.statut !== 408)) throw e;
       return attendre(1500 * essais).then(essai);
     });
@@ -889,7 +981,7 @@ function vuePhotomaton(telephone) {
   if (!telephone) chargerReglages();
 }
 function chargerReglages() {
-  return appel('session', { query: '&code=' + etat.code }).then(function (j) { pm.reglages = j.reglages; })
+  return appelS('session', etat.code).then(function (j) { pm.reglages = j.reglages; })
     .catch(function (e) { if (e.statut === 404) sessionFinie(etat.code); });
 }
 $('b-camera-pm').addEventListener('click', function () {
@@ -936,10 +1028,10 @@ $('b-go').addEventListener('click', function () {
   p.then(function () { return seance(0); }).then(function () {
     $('etape-pm').hidden = true; $('travail-pm').hidden = false;
     return monter(photos);
-  }).then(function (blob) {
+  }).then(function (m) {
     $('b-camera-pm').disabled = false;
-    if (pm.tel) return finTelephone(code, blob);
-    return afficherResultat(code, blob);
+    if (pm.tel) return finTelephone(code, m);
+    return afficherResultat(code, m);
   }).catch(function (e) {
     $('b-camera-pm').disabled = false;
     if (e && e.message === 'quitté') return;
@@ -950,12 +1042,12 @@ $('b-go').addEventListener('click', function () {
 });
 
 // Résultat sur le photomaton posé : montage + QR, retour automatique
-function afficherResultat(code, blob) {
+function afficherResultat(code, m) {
   montrer('resultat');
   etat.occupe = true;
   garderEcranAllume(true);
   sorties.push(function () { garderEcranAllume(false); etat.occupe = false; });
-  var url = URL.createObjectURL(blob);
+  var url = URL.createObjectURL(m.blob);
   $('img-resultat').src = url;
   sorties.push(function () { URL.revokeObjectURL(url); });
   $('qr-resultat').innerHTML = '<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:#111"><span class="attente"></span></div>';
@@ -970,7 +1062,7 @@ function afficherResultat(code, blob) {
   sorties.push(function () { clearTimeout(minuterie); fini = true; });
   $('b-fini').onclick = retour;
   function tenter() {
-    envoyer(code, blob).then(function (j) {
+    envoyer(code, m).then(function (j) {
       if (fini) return;
       $('qr-resultat').innerHTML = qrSvg(lienPhoto(code, j.id));
       $('t-resultat').textContent = 'Scanne pour récupérer ta photo';
@@ -1038,55 +1130,64 @@ $('b-declencher').addEventListener('click', function () {
   $('b-declencher').disabled = true; $('etape-man').textContent = 'C\'est dans la boîte !';
   $('travail-man').hidden = false;
   var code = etat.code;
-  monter(man.photos).then(function (blob) { return finTelephone(code, blob); })
+  monter(man.photos).then(function (m) { return finTelephone(code, m); })
     .catch(function (e) { etat.occupe = false; message('m-man', 'Problème : ' + (e && e.message), true); });
 });
 
 // Fin sur téléphone : on montre le montage tout de suite et on l'envoie
-function finTelephone(code, blob) {
-  return vuePhoto(code, null, blob);
+function finTelephone(code, m) {
+  return vuePhoto(code, null, m);
 }
 
 // ---------------------------------------------------------------- Page photo (QR code ou fin téléphone)
-function vuePhoto(code, id, blob) {
+function vuePhoto(code, id, m) {
   montrer('photo');
   etat.code = code;
   var img = $('img-photo'), bEnr = $('b-enregistrer-photo'), aOuvrir = $('a-ouvrir-photo');
-  var urlLocale = blob ? URL.createObjectURL(blob) : null;
-  if (urlLocale) sorties.push(function () { URL.revokeObjectURL(urlLocale); });
+  var blob = m ? m.blob : null, urlLocale = null;
+  function poserImage(b) {
+    blob = b; urlLocale = URL.createObjectURL(b);
+    sorties.push(function () { URL.revokeObjectURL(urlLocale); });
+    img.src = urlLocale; aOuvrir.href = urlLocale;
+  }
   var nomFichier = 'lumaky-' + code + '.jpg';
-  $('b-recommencer').hidden = !blob;
+  $('b-recommencer').hidden = !m;
   aOuvrir.hidden = true;
   message('m-photo', '');
+  img.removeAttribute('src');
   img.classList.remove('paysage');
   img.onload = function () { img.classList.toggle('paysage', img.naturalWidth > img.naturalHeight); };
-  img.onerror = function () { message('m-photo', 'Photo introuvable. Elle a peut-être été effacée.', true); bEnr.disabled = true; };
-  bEnr.disabled = false;
-  if (blob) {
-    img.src = urlLocale;
+  img.onerror = null;
+  bEnr.disabled = !m;
+  if (m) {
+    poserImage(m.blob);
     message('m-photo', 'Envoi vers l\'écran…');
-    envoyer(code, blob).then(function (j) {
+    envoyer(code, m).then(function (j) {
       message('m-photo', 'Ta photo est sur l\'écran !');
       history.replaceState(null, '', '#p=' + code + '.' + j.id);
     }).catch(function (e) { message('m-photo', 'L\'envoi vers l\'écran a échoué. ' + texteErreur(e), true); });
   } else {
-    img.src = urlImage(code, id);
-    aOuvrir.href = urlImage(code, id);
+    message('m-photo', 'Chargement…');
+    chargerImage(code, id).then(function (b) {
+      if (etat.vue !== 'photo') return;
+      poserImage(b); bEnr.disabled = false; message('m-photo', '');
+    }).catch(function (e) {
+      message('m-photo', e.statut === 404 ? 'Photo introuvable. Elle a peut-être été effacée.' : 'Impossible d\'ouvrir la photo.', true);
+    });
   }
   bEnr.onclick = function () {
-    var obtenir = blob ? Promise.resolve(blob) : fetch(urlImageFetch(code, id), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); });
-    obtenir.then(function (b) {
+    if (!blob) return;
+    Promise.resolve(blob).then(function (b) {
       var f = new File([b], nomFichier, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
         return navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'AbortError') return; throw e; });
       }
       var a = document.createElement('a');
-      a.href = blob ? urlLocale : URL.createObjectURL(b); a.download = nomFichier;
+      a.href = urlLocale; a.download = nomFichier;
       document.body.appendChild(a); a.click(); a.remove();
     }).catch(function () {
-      // Dernier recours : lien de téléchargement direct sur le serveur
-      if (id) { location.href = urlImage(code, id, true); }
-      else { aOuvrir.href = urlLocale; aOuvrir.hidden = false; message('m-photo', 'Ouvre l\'image puis garde-la appuyée pour l\'enregistrer.'); }
+      // Dernier recours : ouvrir l'image, puis la garder appuyée pour l'enregistrer
+      aOuvrir.hidden = false; message('m-photo', 'Ouvre l\'image puis garde-la appuyée pour l\'enregistrer.');
     });
   };
 }
@@ -1105,17 +1206,29 @@ function vueDiaporama() {
   $('qr-diapo').innerHTML = qrSvg(lien); $('qr-diapo-vide').innerHTML = qrSvg(lien);
   $('t-code-diapo').textContent = code; $('t-code-diapo-vide').textContent = 'Code : ' + code;
   $('diapo-vide').hidden = false; $('diapo-coin').hidden = true;
-  sorties.push(function () { vivant = false; clearTimeout(minuterie); clearTimeout(poll); garderEcranAllume(false); });
+  // Images déchiffrées gardées en mémoire (les 20 dernières)
+  var urls = new Map(), courante = null;
+  function oublier(id) { var u = urls.get(id); if (u) { URL.revokeObjectURL(u); urls.delete(id); } }
+  function urlDe(id) {
+    if (urls.has(id)) { var u = urls.get(id); urls.delete(id); urls.set(id, u); return Promise.resolve(u); }
+    return chargerImage(code, id).then(function (b) {
+      var u = URL.createObjectURL(b); urls.set(id, u);
+      urls.forEach(function (v, k) { if (urls.size > 20 && k !== courante && k !== id) oublier(k); });
+      return u;
+    });
+  }
+  sorties.push(function () { vivant = false; clearTimeout(minuterie); clearTimeout(poll); garderEcranAllume(false); urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls.clear(); });
 
   function charger() {
     if (!vivant) return;
-    appel('liste', { query: '&code=' + code }).then(function (j) {
+    appelS('liste', code).then(function (j) {
       if (!vivant) return;
       duree = j.reglages.diapo || DEFAUT.diapo;
       var premiere = photos.length === 0;
       // Photos supprimées depuis les réglages
       var presentes = {}; j.photos.forEach(function (p) { presentes[p.id] = true; });
       var courante = photos[index] && photos[index].id;
+      photos.forEach(function (p) { if (!presentes[p.id]) oublier(p.id); });
       photos = photos.filter(function (p) { return presentes[p.id]; });
       nouvelles = nouvelles.filter(function (p) { return presentes[p.id]; });
       index = courante ? photos.findIndex(function (p) { return p.id === courante; }) : -1;
@@ -1145,10 +1258,11 @@ function vueDiaporama() {
     else { index = (index + (sens || 1) + photos.length) % photos.length; p = photos[index]; }
     enTransition = true;
     var mon = ++jeton;
-    var pre = new Image();
-    pre.onload = pre.onerror = function () {
+    urlDe(p.id).catch(function () { return null; }).then(function (u) {
       if (!vivant || mon !== jeton) return;
-      autre.src = pre.src;
+      if (!u) { enTransition = false; clearTimeout(minuterie); minuterie = setTimeout(function () { montrerSuivante(1); }, 2000); return; }
+      courante = p.id;
+      autre.src = u;
       $('diapo').classList.toggle('paysage', p.l > p.h);
       autre.classList.add('visible'); actif.classList.remove('visible');
       var t = actif; actif = autre; autre = t;
@@ -1156,12 +1270,11 @@ function vueDiaporama() {
       enTransition = false;
       clearTimeout(minuterie);
       minuterie = setTimeout(function () { montrerSuivante(1); }, duree * 1000);
-    };
-    pre.src = urlImage(code, p.id);
+    });
   }
   naviguerDiapo = function (sens) { if (photos.length > 1) { clearTimeout(minuterie); montrerSuivante(sens, true); } };
   sorties.push(function () { naviguerDiapo = null; });
-  window.__diapo = function () { return { photos: photos.length, index: index, duree: duree, src: actif.getAttribute('src') }; };
+  window.__diapo = function () { return { photos: photos.length, index: index, duree: duree, id: courante, src: actif.getAttribute('src') }; };
   charger();
 }
 // Passer d'une image à l'autre : flèches du clavier, ou glisser du doigt

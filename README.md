@@ -29,6 +29,14 @@ Le dossier `data/` doit être accessible en écriture par PHP (droits 755 en gé
 
 Les origines autorisées à appeler l'API sont en tête de `api.php`.
 
+## Chiffrement
+
+Le serveur ne connaît jamais le code de la session. Le navigateur en tire avec PBKDF2-SHA256 (200 000 itérations, sel `lumaky-v1`, 64 octets) :
+- les 32 premiers octets, en hexadécimal : l'identifiant de la session, qui nomme son dossier sur le serveur ;
+- les 32 suivants : une clé AES-GCM qui chiffre chaque montage et sa miniature avant l'envoi.
+
+Fichier stocké : `LMK1` + 12 octets d'IV + données AES-GCM (`.bin`). Par FTP, on ne voit que des dossiers aux noms illisibles et des fichiers chiffrés. Limite : le code ne fait que 6 caractères, quelqu'un qui copierait les fichiers et y mettrait beaucoup de calcul pourrait le retrouver en essayant toutes les combinaisons.
+
 ## Fonctionnement
 
 - Une session a un code de 6 caractères (QR code `#s=CODE`) et un code admin de 8 caractères, gardé sur l'appareil qui l'a créée.

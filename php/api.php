@@ -2,6 +2,10 @@
 // Lumaky : serveur des sessions et des photos.
 // À envoyer par FTP dans le dossier lumaky de sypia.net, avec le dossier data/.
 // Le dossier data/ doit être accessible en écriture par PHP.
+//
+// Chiffrement : le serveur ne connaît jamais le code de la session.
+// Le navigateur en tire (PBKDF2) un identifiant de 64 caractères, qui nomme le dossier de la session,
+// et une clé AES qui chiffre chaque montage avant l'envoi. Les fichiers stockés sont illisibles sans le code.
 
 // Origines autorisées à appeler l'API depuis un navigateur.
 $ORIGINES = [
@@ -13,9 +17,11 @@ $ORIGINES = [
 if (is_file(__DIR__ . '/origines_test.php')) { include __DIR__ . '/origines_test.php'; }
 
 const DOSSIER = __DIR__ . '/data/sessions';
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans 0, O, 1, I, L
-const TAILLE_MAX = 8 * 1024 * 1024; // 8 Mo par montage
-const PHOTOS_MAX = 3000;            // par session
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // codes admin : sans 0, O, 1, I, L
+const TAILLE_MAX = 8 * 1024 * 1024;  // 8 Mo par montage chiffré
+const MINI_MAX = 1024 * 1024;        // 1 Mo par miniature chiffrée
+const PHOTOS_MAX = 3000;             // par session
+const ENTETE = 'LMK1';               // début de chaque fichier chiffré (puis 12 octets d'IV, puis AES-GCM)
 const REGLAGES_DEFAUT = [
   'compte' => 5,     // secondes par compte à rebours (photomatons fixes)
   'resultat' => 30,  // secondes d'affichage du résultat
@@ -50,22 +56,22 @@ function hasard($longueur, $alphabet) {
   return $s;
 }
 
-function code_valide($code) {
-  return is_string($code) && preg_match('/^[' . ALPHABET . ']{6}$/', $code) === 1;
-}
-function id_valide($id) {
-  return is_string($id) && preg_match('/^[0-9a-f]{20}$/', $id) === 1;
-}
+function session_valide($s) { return is_string($s) && preg_match('/^[0-9a-f]{64}$/', $s) === 1; }
+function id_valide($id) { return is_string($id) && preg_match('/^[0-9a-f]{20}$/', $id) === 1; }
 
-function dossier_session($code) { return DOSSIER . '/' . $code; }
-
-function lire_session($code) {
-  if (!code_valide($code)) { erreur('code invalide'); }
-  $f = dossier_session($code) . '/session.json';
-  if (!is_file($f)) { erreur('session introuvable', 404); }
-  $s = json_decode(file_get_contents($f), true);
-  if (!is_array($s)) { erreur('session illisible', 500); }
+function dossier_session($s) { return DOSSIER . '/' . $s; }
+function param_session() {
+  $s = strtolower($_GET['s'] ?? $_POST['s'] ?? '');
+  if (!session_valide($s)) { erreur('session invalide'); }
   return $s;
+}
+
+function lire_session($s) {
+  $f = dossier_session($s) . '/session.json';
+  if (!is_file($f)) { erreur('session introuvable', 404); }
+  $d = json_decode(file_get_contents($f), true);
+  if (!is_array($d)) { erreur('session illisible', 500); }
+  return $d;
 }
 
 function ecrire_json($fichier, $donnees) {
@@ -91,27 +97,26 @@ function nettoyer_reglages($entree, $actuels) {
 }
 
 // Liste des photos, triée par date d'arrivée.
-function lister_photos($code) {
-  $f = dossier_session($code) . '/photos.json';
+function lister_photos($s) {
+  $f = dossier_session($s) . '/photos.json';
   if (!is_file($f)) { return []; }
   $l = json_decode(file_get_contents($f), true);
   return is_array($l) ? $l : [];
 }
 
-// Miniature 270 × 480 pour la galerie des réglages (si GD est disponible, sinon l'image entière).
-function miniature($f) {
-  $m = substr($f, 0, -4) . '_m.jpg';
-  if (is_file($m)) { return $m; }
-  if (!function_exists('imagecreatefromjpeg')) { return $f; }
-  $src = @imagecreatefromjpeg($f);
-  if (!$src) { return $f; }
-  $l = imagesx($src); $h = imagesy($src);
-  $ml = 270; $mh = (int) round($h * $ml / $l);
-  $dst = imagecreatetruecolor($ml, $mh);
-  imagecopyresampled($dst, $src, 0, 0, 0, 0, $ml, $mh, $l, $h);
-  imagejpeg($dst, $m, 80);
-  imagedestroy($src); imagedestroy($dst);
-  return is_file($m) ? $m : $f;
+// Vérifie qu'un fichier envoyé est bien un fichier chiffré Lumaky (le contenu lui-même est illisible ici).
+function fichier_chiffre($champ, $max, $obligatoire) {
+  if (!isset($_FILES[$champ]) || $_FILES[$champ]['error'] === UPLOAD_ERR_NO_FILE) {
+    if ($obligatoire) { erreur('image non reçue'); }
+    return null;
+  }
+  $e = $_FILES[$champ]['error'];
+  if ($e !== UPLOAD_ERR_OK) { erreur('image non reçue (erreur ' . $e . ')', ($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) ? 413 : 400); }
+  $tmp = $_FILES[$champ]['tmp_name'];
+  $taille = filesize($tmp);
+  if ($taille > $max) { erreur('image trop lourde', 413); }
+  if ($taille < 4 + 12 + 16 || file_get_contents($tmp, false, null, 0, 4) !== ENTETE) { erreur('fichier chiffré attendu'); }
+  return $tmp;
 }
 
 $action = $_GET['a'] ?? $_POST['a'] ?? '';
@@ -119,146 +124,131 @@ $action = $_GET['a'] ?? $_POST['a'] ?? '';
 switch ($action) {
 
   case 'creer': {
+    // Le navigateur choisit le code, et n'envoie que l'identifiant qu'il en tire.
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
+    $s = param_session();
     if (!is_dir(DOSSIER) && !mkdir(DOSSIER, 0755, true)) { erreur('dossier data non accessible en écriture', 500); }
-    for ($essai = 0; $essai < 20; $essai++) {
-      $code = hasard(6, ALPHABET);
-      if (@mkdir(dossier_session($code), 0755)) { break; }
-      $code = null;
-    }
-    if (!$code) { erreur('impossible de créer la session', 500); }
-    mkdir(dossier_session($code) . '/photos', 0755);
+    if (!@mkdir(dossier_session($s), 0755)) { erreur('session déjà existante', 409); }
+    mkdir(dossier_session($s) . '/photos', 0755);
     $admin = hasard(8, ALPHABET);
     $session = [
-      'code' => $code,
       'admin' => hash('sha256', 'lumaky:' . $admin),
       'cree' => time(),
       'reglages' => REGLAGES_DEFAUT,
       // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
       'format' => (($_POST['format'] ?? '') === 'horizontal') ? 'horizontal' : 'vertical',
     ];
-    ecrire_json(dossier_session($code) . '/session.json', $session);
-    ecrire_json(dossier_session($code) . '/photos.json', []);
-    repondre(['code' => $code, 'admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format']]);
+    ecrire_json(dossier_session($s) . '/session.json', $session);
+    ecrire_json(dossier_session($s) . '/photos.json', []);
+    repondre(['admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format']]);
   }
 
   case 'session': {
-    $code = strtoupper($_GET['code'] ?? '');
-    $s = lire_session($code);
+    $s = param_session();
+    $d = lire_session($s);
     repondre([
-      'code' => $code,
-      'reglages' => $s['reglages'],
-      'format' => $s['format'] ?? 'vertical',
-      'photos' => count(lister_photos($code)),
+      'reglages' => $d['reglages'],
+      'format' => $d['format'] ?? 'vertical',
+      'photos' => count(lister_photos($s)),
     ]);
   }
 
   case 'admin': {
     // Vérifie un code admin (pour ouvrir les réglages sur un autre appareil).
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
-    $code = strtoupper($_POST['code'] ?? '');
-    $s = lire_session($code);
-    repondre(['ok' => admin_ok($s, $_POST['admin'] ?? '')]);
+    $s = param_session();
+    $d = lire_session($s);
+    repondre(['ok' => admin_ok($d, $_POST['admin'] ?? '')]);
   }
 
   case 'reglages': {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
-    $code = strtoupper($_POST['code'] ?? '');
-    $s = lire_session($code);
-    if (!admin_ok($s, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
+    $s = param_session();
+    $d = lire_session($s);
+    if (!admin_ok($d, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
     $entree = json_decode($_POST['reglages'] ?? '{}', true);
     if (!is_array($entree)) { erreur('réglages illisibles'); }
-    $s['reglages'] = nettoyer_reglages($entree, $s['reglages']);
-    ecrire_json(dossier_session($code) . '/session.json', $s);
-    repondre(['reglages' => $s['reglages']]);
+    $d['reglages'] = nettoyer_reglages($entree, $d['reglages']);
+    ecrire_json(dossier_session($s) . '/session.json', $d);
+    repondre(['reglages' => $d['reglages']]);
   }
 
   case 'envoyer': {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
-    $code = strtoupper($_POST['code'] ?? '');
-    lire_session($code);
-    if (!isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-      $e = $_FILES['image']['error'] ?? -1;
-      erreur('image non reçue (erreur ' . $e . ')', ($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) ? 413 : 400);
-    }
-    $tmp = $_FILES['image']['tmp_name'];
-    if (filesize($tmp) > TAILLE_MAX) { erreur('image trop lourde', 413); }
-    $info = @getimagesize($tmp);
-    if (!$info || $info[2] !== IMAGETYPE_JPEG) { erreur('JPEG attendu'); }
+    $s = param_session();
+    lire_session($s);
+    $image = fichier_chiffre('image', TAILLE_MAX, true);
+    $mini = fichier_chiffre('mini', MINI_MAX, false);
+    $l = (int) ($_POST['l'] ?? 0); $h = (int) ($_POST['h'] ?? 0);
+    if ($l < 1 || $h < 1 || $l > 10000 || $h > 10000) { erreur('dimensions invalides'); }
 
-    $fliste = dossier_session($code) . '/photos.json';
-    $verrou = fopen(dossier_session($code) . '/verrou', 'c');
+    $verrou = fopen(dossier_session($s) . '/verrou', 'c');
     flock($verrou, LOCK_EX);
-    $liste = lister_photos($code);
+    $liste = lister_photos($s);
     if (count($liste) >= PHOTOS_MAX) { flock($verrou, LOCK_UN); erreur('session pleine', 409); }
     $id = bin2hex(random_bytes(10));
-    if (!move_uploaded_file($tmp, dossier_session($code) . '/photos/' . $id . '.jpg')) {
-      flock($verrou, LOCK_UN);
-      erreur('enregistrement impossible', 500);
-    }
-    $liste[] = ['id' => $id, 't' => time(), 'l' => $info[0], 'h' => $info[1]];
-    ecrire_json($fliste, $liste);
+    $base = dossier_session($s) . '/photos/' . $id;
+    if (!move_uploaded_file($image, $base . '.bin')) { flock($verrou, LOCK_UN); erreur('enregistrement impossible', 500); }
+    if ($mini) { move_uploaded_file($mini, $base . '_m.bin'); }
+    $liste[] = ['id' => $id, 't' => time(), 'l' => $l, 'h' => $h];
+    ecrire_json(dossier_session($s) . '/photos.json', $liste);
     flock($verrou, LOCK_UN);
     repondre(['id' => $id, 'n' => count($liste)]);
   }
 
   case 'supprimer': {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
-    $code = strtoupper($_POST['code'] ?? '');
-    $s = lire_session($code);
-    if (!admin_ok($s, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
+    $s = param_session();
+    $d = lire_session($s);
+    if (!admin_ok($d, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
     $id = $_POST['id'] ?? '';
     if (!id_valide($id)) { erreur('identifiant invalide'); }
-    $verrou = fopen(dossier_session($code) . '/verrou', 'c');
+    $verrou = fopen(dossier_session($s) . '/verrou', 'c');
     flock($verrou, LOCK_EX);
-    $liste = array_values(array_filter(lister_photos($code), function ($p) use ($id) { return $p['id'] !== $id; }));
-    ecrire_json(dossier_session($code) . '/photos.json', $liste);
+    $liste = array_values(array_filter(lister_photos($s), function ($p) use ($id) { return $p['id'] !== $id; }));
+    ecrire_json(dossier_session($s) . '/photos.json', $liste);
     flock($verrou, LOCK_UN);
-    $base = dossier_session($code) . '/photos/' . $id;
-    @unlink($base . '.jpg'); @unlink($base . '_m.jpg');
+    $base = dossier_session($s) . '/photos/' . $id;
+    @unlink($base . '.bin'); @unlink($base . '_m.bin');
     repondre(['ok' => true, 'n' => count($liste)]);
   }
 
   case 'cloturer': {
     // Clôture la session : efface définitivement toutes les photos et la session elle-même.
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
-    $code = strtoupper($_POST['code'] ?? '');
-    $s = lire_session($code);
-    if (!admin_ok($s, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
-    $d = dossier_session($code);
-    foreach ([$d . '/photos', $d] as $dossier) {
+    $s = param_session();
+    $d = lire_session($s);
+    if (!admin_ok($d, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
+    $dos = dossier_session($s);
+    foreach ([$dos . '/photos', $dos] as $dossier) {
       foreach (@scandir($dossier) ?: [] as $n) {
         if ($n !== '.' && $n !== '..' && is_file($dossier . '/' . $n)) { @unlink($dossier . '/' . $n); }
       }
       @rmdir($dossier);
     }
-    if (is_dir($d)) { erreur('effacement incomplet', 500); }
+    if (is_dir($dos)) { erreur('effacement incomplet', 500); }
     repondre(['ok' => true]);
   }
 
   case 'liste': {
-    $code = strtoupper($_GET['code'] ?? '');
-    $s = lire_session($code);
-    repondre(['reglages' => $s['reglages'], 'format' => $s['format'] ?? 'vertical', 'photos' => lister_photos($code)]);
+    $s = param_session();
+    $d = lire_session($s);
+    repondre(['reglages' => $d['reglages'], 'format' => $d['format'] ?? 'vertical', 'photos' => lister_photos($s)]);
   }
 
   case 'image': {
-    $code = strtoupper($_GET['code'] ?? '');
+    // Renvoie le fichier chiffré tel quel : le navigateur le déchiffre avec la clé tirée du code.
+    $s = param_session();
     $id = $_GET['id'] ?? '';
-    if (!code_valide($code) || !id_valide($id)) { erreur('paramètres invalides'); }
-    $f = dossier_session($code) . '/photos/' . $id . '.jpg';
+    if (!id_valide($id)) { erreur('paramètres invalides'); }
+    $base = dossier_session($s) . '/photos/' . $id;
+    $f = (isset($_GET['mini']) && is_file($base . '_m.bin')) ? $base . '_m.bin' : $base . '.bin';
     if (!is_file($f)) { erreur('image introuvable', 404); }
-    // Les images sont lisibles par n'importe quel site qui connaît leur adresse (aucun cookie en jeu).
-    // Toujours le même en-tête : une image gardée en cache reste utilisable par fetch().
     header_remove('Vary');
     header('Access-Control-Allow-Origin: *');
-    if (isset($_GET['mini'])) { $f = miniature($f); }
-    header('Content-Type: image/jpeg');
+    header('Content-Type: application/octet-stream');
     header('Content-Length: ' . filesize($f));
     header('Cache-Control: public, max-age=31536000, immutable');
-    if (isset($_GET['dl'])) {
-      header('Content-Disposition: attachment; filename="lumaky-' . $code . '-' . substr($id, 0, 6) . '.jpg"');
-    }
     readfile($f);
     exit;
   }

@@ -2,6 +2,8 @@
 Lancer d'abord tests/serveurs.sh, puis : python3 tests/test_parcours.py [dossier_captures]
 """
 import json, sys, os, time, zipfile, io, urllib.request, urllib.error
+sys.path.insert(0, os.path.dirname(__file__))
+import outils
 from playwright.sync_api import sync_playwright
 
 SITE = 'http://127.0.0.1:8098/'
@@ -17,12 +19,7 @@ def ok(cond, quoi):
     if not cond:
         print('ÉCHEC', quoi)
 
-def api(action, **form):
-    import urllib.parse
-    if form:
-        data = urllib.parse.urlencode(form).encode()
-        return json.load(urllib.request.urlopen(API + '?a=' + action, data))
-    return json.load(urllib.request.urlopen(API + '?a=' + action))
+api = outils.api
 
 def page_neuve(nav, **opts):
     ctx = nav.new_context(**opts)
@@ -51,7 +48,7 @@ with sync_playwright() as pw:
     p.screenshot(path=f'{SORTIE}/02-session.png')
 
     # Compte à rebours court pour aller vite
-    api('reglages', code=code, admin=admin, reglages=json.dumps({'compte': 1, 'resultat': 8, 'diapo': 3}))
+    api('reglages', code, admin=admin, reglages=json.dumps({'compte': 1, 'resultat': 8, 'diapo': 3}))
 
     # 2. Photomaton posé
     p.click('[data-role=photomaton]')
@@ -68,8 +65,23 @@ with sync_playwright() as pw:
     p.screenshot(path=f'{SORTIE}/05-resultat.png')
     taille = p.evaluate("(() => { const i = document.getElementById('img-resultat'); return [i.naturalWidth, i.naturalHeight]; })()")
     ok(taille == [1080, 1920], f'montage 1080x1920 ({taille})')
-    liste = api('liste&code=' + code)
+    liste = api('liste', code)
     ok(len(liste['photos']) == 1, 'photo enregistrée sur le serveur')
+    # Chiffrement : ce qui est stocké sur le serveur est illisible sans le code
+    dossier = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'lumaky-php/data/sessions')
+    ok(os.path.isdir(os.path.join(dossier, outils.sid(code))) and not os.path.exists(os.path.join(dossier, code)), 'dossier nommé par l\'identifiant, pas par le code')
+    contenu = b''.join(open(os.path.join(r, f), 'rb').read() for r, _, fs in os.walk(os.path.join(dossier, outils.sid(code))) for f in fs)
+    ok(code.encode() not in contenu, 'le code de la session n\'apparaît nulle part sur le serveur')
+    fichiers = os.listdir(os.path.join(dossier, outils.sid(code), 'photos'))
+    ok(len(fichiers) == 2 and sum(f.endswith('_m.bin') for f in fichiers) == 1 and all(f.endswith('.bin') for f in fichiers), f'photo et miniature chiffrées ({fichiers})')
+    brut, clair = outils.image(code, liste['photos'][0]['id'])
+    from PIL import Image as _I
+    ok(brut[:4] == b'LMK1' and b'JFIF' not in brut[:200] and _I.open(io.BytesIO(clair)).size == (1080, 1920), 'fichier stocké chiffré, déchiffrable avec le code')
+    try:
+        outils._cache['ZZZZZZ'] = (outils.sid(code), outils.secrets('ZZZZZZ')[1]); outils.dechiffrer('ZZZZZZ', brut); ok(False, 'mauvais code : déchiffrement refusé')
+    except Exception:
+        ok(True, 'mauvais code : déchiffrement refusé')
+    outils._cache.pop('ZZZZZZ', None)
     # retour automatique après 8 s
     p.wait_for_selector('#v-photomaton:not([hidden])', timeout=15000)
     ok(True, 'retour automatique au photomaton')
@@ -104,7 +116,7 @@ with sync_playwright() as pw:
     t.wait_for_function("document.getElementById('m-photo').textContent.indexOf('écran') >= 0 && location.hash.indexOf('#p=') === 0", timeout=15000)
     t.set_viewport_size({'width': 390, 'height': 844}); time.sleep(0.3)
     t.screenshot(path=f'{SORTIE}/09-fin-telephone.png')
-    ok(len(api('liste&code=' + code)['photos']) == 2, 'photo du téléphone (manuel) envoyée')
+    ok(len(api('liste', code)['photos']) == 2, 'photo du téléphone (manuel) envoyée')
 
     # 5. Téléphone mode posé
     t.click('#b-recommencer')
@@ -116,7 +128,7 @@ with sync_playwright() as pw:
     t.click('#b-go')
     t.wait_for_selector('#v-photo:not([hidden])', timeout=30000)
     t.wait_for_function("location.hash.indexOf('#p=') === 0", timeout=15000)
-    ok(len(api('liste&code=' + code)['photos']) == 3, 'photo du téléphone (posé, 3 x 5 s) envoyée')
+    ok(len(api('liste', code)['photos']) == 3, 'photo du téléphone (posé, 3 x 5 s) envoyée')
 
     # 6. Diaporama (TV)
     ctx3, d = page_neuve(nav, viewport={'width': 1920, 'height': 1080})
@@ -129,13 +141,13 @@ with sync_playwright() as pw:
     ok(not d.is_visible('#b-reglages'), 'diaporama sans réglages')
     time.sleep(3.5)
     e2 = d.evaluate('window.__diapo()')
-    ok(e2['src'] != e1['src'], 'diaporama : passe à la suivante (3 s)')
+    ok(e2['id'] != e1['id'], 'diaporama : passe à la suivante (3 s)')
     # nouvelle photo : apparaît tout de suite
     p.click('#b-go')
     p.wait_for_selector('#v-resultat:not([hidden])', timeout=20000)
     p.wait_for_selector('#qr-resultat svg', timeout=10000)
-    nouvel = api('liste&code=' + code)['photos'][-1]['id']
-    d.wait_for_function(f"(window.__diapo().src || '').indexOf('{nouvel}') >= 0", timeout=12000)
+    nouvel = api('liste', code)['photos'][-1]['id']
+    d.wait_for_function(f"window.__diapo().id === '{nouvel}'", timeout=12000)
     ok(True, 'diaporama : nouvelle photo affichée en direct')
     i0 = d.evaluate('window.__diapo()')['index']
     d.keyboard.press('ArrowRight'); time.sleep(0.8)
@@ -167,7 +179,7 @@ with sync_playwright() as pw:
     p.goto(f'{SITE}#s={code}&r=reglages')
     p.wait_for_function("document.getElementById('r-compte').value !== ''")
     p.fill('#r-diapo', '12'); p.click('#b-enregistrer-r'); time.sleep(0.6)
-    ok(api('session&code=' + code)['reglages']['diapo'] == 12, 'réglage enregistré')
+    ok(api('session', code)['reglages']['diapo'] == 12, 'réglage enregistré')
     p.wait_for_function("document.querySelectorAll('#galerie img').length === 4")
     p.wait_for_function("[...document.querySelectorAll('#galerie img')].every(i => i.complete && i.naturalWidth > 0)")
     ok(p.evaluate("document.querySelector('#galerie img').naturalWidth") == 270, 'galerie : 4 miniatures (270 px)')
@@ -186,33 +198,30 @@ with sync_playwright() as pw:
     avant = d.evaluate('window.__diapo()')['photos']
     p.click('#galerie button:first-child'); p.wait_for_selector('#visionneuse:not([hidden])')
     p.click('#b-vision-suppr'); time.sleep(0.3)
-    ok(len(api('liste&code=' + code)['photos']) == 4, 'suppression : rien avant confirmation')
+    ok(len(api('liste', code)['photos']) == 4, 'suppression : rien avant confirmation')
     p.click('#b-vision-suppr'); p.wait_for_selector('#visionneuse', state='hidden')
-    ok(len(api('liste&code=' + code)['photos']) == 3 and p.evaluate("document.querySelectorAll('#galerie img').length") == 3, 'photo supprimée (serveur et galerie)')
+    ok(len(api('liste', code)['photos']) == 3 and p.evaluate("document.querySelectorAll('#galerie img').length") == 3, 'photo supprimée (serveur et galerie)')
     d.wait_for_function("window.__diapo().photos === 3", timeout=10000)
     ok(avant == 4, 'diaporama : la photo supprimée disparaît')
 
     # 8 bis. Clôturer une session de test (avec photo) : tout est effacé, le diaporama revient à l'accueil
-    r2 = api('creer', x=1); c2, a2 = r2['code'], r2['admin']
-    from PIL import Image
-    tampon = io.BytesIO(); Image.new('RGB', (1080, 1920), 'white').save(tampon, 'JPEG')
-    corps = (f'--zz\r\nContent-Disposition: form-data; name="code"\r\n\r\n{c2}\r\n--zz\r\nContent-Disposition: form-data; name="image"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + tampon.getvalue() + b'\r\n--zz--\r\n'
-    urllib.request.urlopen(urllib.request.Request(API + '?a=envoyer', corps, {'Content-Type': 'multipart/form-data; boundary=zz'}))
-    ok(len(api('liste&code=' + c2)['photos']) == 1, 'clôture : session de test avec une photo')
+    c2, a2 = outils.creer()
+    outils.envoyer(c2, outils.jpeg_blanc())
+    ok(len(api('liste', c2)['photos']) == 1, 'clôture : session de test avec une photo')
     p.evaluate(f"localStorage.setItem('lumaky.v1', JSON.stringify({{admins: {{'{c2}': '{a2}'}}}}))")
     ctx5, d2 = page_neuve(nav, viewport={'width': 1280, 'height': 720})
     d2.goto(f'{SITE}#s={c2}&r=diaporama'); d2.wait_for_selector('#v-diaporama:not([hidden])')
     p.goto(f'{SITE}#s={c2}&r=reglages'); p.reload(); p.wait_for_selector('#v-reglages:not([hidden])')
     p.click('#b-cloturer'); time.sleep(0.3)
-    ok(api('session&code=' + c2)['code'] == c2, 'clôture : rien avant confirmation')
+    ok('reglages' in api('session', c2), 'clôture : rien avant confirmation')
     p.click('#b-cloturer'); p.wait_for_selector('#v-accueil:not([hidden])', timeout=10000)
     ok('clôturée' in p.inner_text('#m-accueil'), 'clôture : retour à l\'accueil avec message')
     try:
-        api('session&code=' + c2); ok(False, 'clôture : session effacée sur le serveur')
+        api('session', c2); ok(False, 'clôture : session effacée sur le serveur')
     except urllib.error.HTTPError as e:
         ok(e.code == 404, 'clôture : session effacée sur le serveur')
     import os
-    ok(not os.path.exists(os.path.join(os.environ.get('TMPDIR', '/tmp'), 'lumaky-php/data/sessions', c2)), 'clôture : dossier de la session supprimé')
+    ok(not os.path.exists(os.path.join(os.environ.get('TMPDIR', '/tmp'), 'lumaky-php/data/sessions', outils.sid(c2))), 'clôture : dossier de la session supprimé')
     d2.wait_for_selector('#v-accueil:not([hidden])', timeout=10000)
     ok(True, 'clôture : le diaporama revient à l\'accueil')
 

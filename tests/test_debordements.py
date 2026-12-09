@@ -4,17 +4,10 @@ import json, sys, time, urllib.request, urllib.parse
 from playwright.sync_api import sync_playwright
 SITE = 'http://127.0.0.1:8098/'; API = 'http://127.0.0.1:8099/api.php'
 SORTIE = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
-r = json.load(urllib.request.urlopen(API + '?a=creer', b'x=1'))
-rh = json.load(urllib.request.urlopen(API + '?a=creer', b'format=horizontal'))
-codeh = rh['code']
-code, admin = r['code'], r['admin']
-# une photo pour la page photo et le diaporama
-from PIL import Image; import io
-b = io.BytesIO(); Image.new('RGB', (1080, 1920), 'white').save(b, 'JPEG')
-bord = '----x'; corps = (f'--{bord}\r\nContent-Disposition: form-data; name="code"\r\n\r\n{code}\r\n--{bord}\r\n'
-  f'Content-Disposition: form-data; name="image"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + b.getvalue() + f'\r\n--{bord}--\r\n'.encode()
-req = urllib.request.Request(API + '?a=envoyer', corps, {'Content-Type': 'multipart/form-data; boundary=' + bord})
-pid = json.load(urllib.request.urlopen(req))['id']
+import os; sys.path.insert(0, os.path.dirname(__file__)); import outils
+code, admin = outils.creer()
+codeh, _ = outils.creer('horizontal')
+pid = outils.envoyer(code, outils.jpeg_blanc())
 
 MESURE = """([W, H]) => {
   const mauvais = [];
