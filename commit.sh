@@ -9,6 +9,11 @@ echo "$V" > version.txt
 sed -i -E "s/(<meta name=\"lumaky-version\" content=\")[^\"]*\"/\1$V\"/" index.html
 sed -i -E "s#(lib/[a-z0-9_.-]+\.js)\?v=[^\"]*\"#\1?v=$V\"#g" index.html
 git add -A
-git commit -q -m "$1"
+git commit -q -F - <<MSG
+$1
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AZBjaZwXNj4nu6N3eZwRLq
+MSG
 git push -q origin HEAD
 echo "Publié : version $V"
