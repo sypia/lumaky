@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.3">
+<meta name="lumaky-version" content="1.4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -143,6 +143,10 @@
   .reglage { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
   .reglage label { flex: 1; }
   .reglage input { width: 110px; text-align: center; }
+  .titre-logo { margin: 16px 0 4px; line-height: 0; }
+  .titre-logo img { width: 160px; height: auto; }
+  .diapo .logo-coin { display: block; width: 70%; height: auto; margin: 0 auto .8vmin; }
+  .diapo .vide .logo-vide { width: min(30vmin, 240px); height: auto; margin-bottom: 3vmin; }
   .pied { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
 </style>
 </head>
@@ -151,7 +155,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1>Lumaky</h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.4" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -330,11 +334,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
+      <img class="logo-vide" src="logo.png?v=1.4" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
+      <img class="logo-coin" src="logo.png?v=1.4" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -342,7 +348,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.3"></script>
+<script src="lib/qrcode.js?v=1.4"></script>
 <script>
 (function () {
 'use strict';
@@ -357,7 +363,7 @@ var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode p
 var MONTAGE = { l: 1080, h: 1920, marge: 40, haut: 40, ecart: 24, fond: '#ffffff', logoH: 110 };
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.3';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.4';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 

@@ -8,7 +8,7 @@ V="1.$N"
 echo "$V" > version.txt
 sed -i -E "s/(<meta name=\"lumaky-version\" content=\")[^\"]*\"/\1$V\"/" index.html
 sed -i -E "s#(lib/[a-z0-9_.-]+\.js)\?v=[^\"]*\"#\1?v=$V\"#g" index.html
-sed -i -E "s#(logo\.png)\?v=[^']*'#\1?v=$V'#g" index.html
+sed -i -E "s#(logo\.png)\?v=[^'\"]*#\1?v=$V#g" index.html
 git add -A
 git commit -q -F - <<MSG
 $1
