@@ -45,6 +45,7 @@ with sync_playwright() as pw:
     ok(len(code) == 6, f'session créée ({code})')
     ok(len(admin) == 8 and p.is_visible('#nouvel-admin'), 'code admin affiché à la création')
     ok(p.is_visible('#b-reglages'), 'bouton Réglages visible pour le créateur')
+    ok(not p.is_visible('[data-role=telephone]') and p.is_visible('[data-role=photomaton]') and p.is_visible('[data-role=diaporama]'), 'ordinateur : pas de rôle « Mon téléphone »')
     p.screenshot(path=f'{SORTIE}/02-session.png')
 
     # Compte à rebours court pour aller vite

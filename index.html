@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.18">
+<meta name="lumaky-version" content="1.19">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -222,7 +222,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.18" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.19" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -355,7 +355,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.18" alt="Lumaky">
+      <img src="logo.png?v=1.19" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -444,13 +444,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.18" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.19" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.18" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.19" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -461,7 +461,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.18"></script>
+<script src="lib/qrcode.js?v=1.19"></script>
 <script>
 (function () {
 'use strict';
@@ -517,7 +517,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.18';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.19';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -772,6 +772,8 @@ function vueSession() {
   // Sur un téléphone, « Mon téléphone » passe en premier
   var roles = $('roles'), tel = roles.querySelector('[data-role=telephone]');
   roles.querySelectorAll('.btn').forEach(function (b) { b.classList.remove('principal'); });
+  // « Mon téléphone » n'apparaît que sur un téléphone (pas sur ordinateur ni sur tablette)
+  tel.hidden = !estTelephone();
   if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
   else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
   $('t-format').textContent = '';
