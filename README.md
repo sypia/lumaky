@@ -3,7 +3,7 @@
 Photomaton à partager : 3 photos montées dans une image, récupérables par QR code et affichées en direct dans un diaporama.
 
 Quatre modes. À la création de la session, on coche ceux que les invités pourront choisir (modifiable ensuite dans les réglages) :
-- vertical : 1080 × 1920, 3 photos 16:9 empilées ;
+- vertical : 1250 × 2000 (format 5:8 du photomaton d'origine), bords de 90 px, 3 photos de 1070 × 570 (un peu plus larges que du 16:9) et bande de 150 px en bas ;
 - horizontal : 1920 × 1080, 3 photos verticales (584 × 880, environ 2:3) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
 - cadavre exquis : 1080 × 1920, 4 morceaux empilés sans séparation dans une zone de 960 × 1670. Chaque morceau garde la même hauteur de l'image de la caméra (tête, buste, jambes, pieds) ; pendant la prise, les morceaux déjà pris restent figés à l'écran.
 - scanner : 1080 × 1920, une ligne descend sur la zone de 960 × 1670 et fige l'image ligne par ligne (effet « slit-scan »). Durée de la descente réglable (10 s par défaut, de 3 à 60 s) pour les photomatons posés ; 10 s fixes sur téléphone, où la ligne part dès qu'on appuie.

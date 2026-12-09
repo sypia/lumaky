@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     time.sleep(0.3)
     p.screenshot(path=f'{SORTIE}/05-resultat.png')
     taille = p.evaluate("(() => { const i = document.getElementById('img-resultat'); return [i.naturalWidth, i.naturalHeight]; })()")
-    ok(taille == [1080, 1920], f'montage 1080x1920 ({taille})')
+    ok(taille == [1250, 2000], f'montage vertical 1250x2000 ({taille})')
     liste = api('liste', code)
     ok(len(liste['photos']) == 1, 'photo enregistrée sur le serveur')
     # Chiffrement : ce qui est stocké sur le serveur est illisible sans le code
@@ -78,7 +78,7 @@ with sync_playwright() as pw:
     ok(len(fichiers) == 2 and sum(f.endswith('_m.bin') for f in fichiers) == 1 and all(f.endswith('.bin') for f in fichiers), f'photo et miniature chiffrées ({fichiers})')
     brut, clair = outils.image(code, liste['photos'][0]['id'])
     from PIL import Image as _I
-    ok(brut[:4] == b'LMK1' and b'JFIF' not in brut[:200] and _I.open(io.BytesIO(clair)).size == (1080, 1920), 'fichier stocké chiffré, déchiffrable avec le code')
+    ok(brut[:4] == b'LMK1' and b'JFIF' not in brut[:200] and _I.open(io.BytesIO(clair)).size == (1250, 2000), 'fichier stocké chiffré, déchiffrable avec le code')
     try:
         outils._cache['ZZZZZZ'] = (outils.sid(code), outils.secrets('ZZZZZZ')[1]); outils.dechiffrer('ZZZZZZ', brut); ok(False, 'mauvais code : déchiffrement refusé')
     except Exception:
@@ -201,7 +201,7 @@ with sync_playwright() as pw:
     ok(api('session', code)['reglages']['diapo'] == 12, 'réglage enregistré')
     p.wait_for_function("document.querySelectorAll('#galerie img').length === 4")
     p.wait_for_function("[...document.querySelectorAll('#galerie img')].every(i => i.complete && i.naturalWidth > 0)")
-    ok(p.evaluate("document.querySelector('#galerie img').naturalWidth") == 270, 'galerie : 4 miniatures (270 px)')
+    ok(p.evaluate("document.querySelector('#galerie img').naturalWidth") in (270, 300), 'galerie : 4 miniatures (480 px sur le grand côté)')
     p.screenshot(path=f'{SORTIE}/12-reglages.png', full_page=True)
     # Voir une photo en grand (elle passe dans le cache du navigateur), puis ZIP : ne doit pas casser
     p.click('#galerie button:nth-child(2)')

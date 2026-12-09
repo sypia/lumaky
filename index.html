@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.20">
+<meta name="lumaky-version" content="1.21">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -243,7 +243,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.20" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.21" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -376,7 +376,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.20" alt="Lumaky">
+      <img src="logo.png?v=1.21" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -465,13 +465,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.20" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.21" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.20" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.21" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -482,7 +482,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.20"></script>
+<script src="lib/qrcode.js?v=1.21"></script>
 <script>
 (function () {
 'use strict';
@@ -501,7 +501,8 @@ var MONTAGE = { marge: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 //  vertical : 1080 × 1920, 3 photos 16:9 empilées, bande du logo en bas
 //  horizontal : 1920 × 1080, 3 photos verticales rognées (584 × 880, environ 2:3) côte à côte, bande de 140 px en bas
 var FORMATS = {
-  vertical: { l: 1080, h: 1920, ratio: 16 / 9 },
+  // vertical : format d'origine 5:8 (1250 × 2000), bords de 90 px, 3 photos de 1070 × 570 (un peu plus larges que du 16:9), bande de 150 px en bas
+  vertical: { l: 1250, h: 2000, marge: 90, bande: 150, ratio: 1070 / 570 },
   horizontal: { l: 1920, h: 1080, bande: 140, ratio: 584 / 880, logoH: 100 },
   // cadavre exquis : une seule zone photo 960 × 1670 (presque 9:16), faite de 4 bandes prises l'une après l'autre
   cadavre: { l: 1080, h: 1920, bande: 190, ratio: 960 / 1670, photos: 4 },
@@ -539,7 +540,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.20';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.21';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -1122,9 +1123,9 @@ function monter(photos) {
     photos.forEach(function (p, i) { x.drawImage(p, M.marge + i * (lp + M.ecart), M.marge, lp, hp); });
     basPhotos = M.marge + hp;
   } else {
-    var lv = F.l - 2 * M.marge, hv = Math.round(lv * 9 / 16);
-    photos.forEach(function (p, i) { x.drawImage(p, M.marge, M.marge + i * (hv + M.ecart), lv, hv); });
-    basPhotos = M.marge + 3 * hv + 2 * M.ecart;
+    var mv = F.marge || M.marge, lv = F.l - 2 * mv, hv = Math.floor((F.h - mv - F.bande - 2 * M.ecart) / 3);
+    photos.forEach(function (p, i) { x.drawImage(p, mv, mv + i * (hv + M.ecart), lv, hv); });
+    basPhotos = mv + 3 * hv + 2 * M.ecart;
   }
   return logoMontage.then(function (logo) {
     if (logo) {

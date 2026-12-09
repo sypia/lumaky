@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     i.wait_for_selector('#qr-resultat svg', timeout=25000); i.click('#b-fini'); i.wait_for_selector('#attente-pm:not([hidden])', timeout=10000)
     outils_avant = len(outils.api('liste', code)['photos'])
     tailles = []
-    for mode, taille in [('horizontal', (1920, 1080)), ('scanner', (1080, 1920)), ('vertical', (1080, 1920))]:
+    for mode, taille in [('horizontal', (1920, 1080)), ('scanner', (1080, 1920)), ('vertical', (1250, 2000))]:
         i.click(f'#boutons-modes [data-mode={mode}]')
         i.wait_for_function("!!document.getElementById('video-pm').srcObject", timeout=5000)
         i.wait_for_selector('#qr-resultat svg', timeout=25000)
