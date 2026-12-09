@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.13">
+<meta name="lumaky-version" content="1.14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -77,6 +77,12 @@
   .ecran { position: fixed; inset: 0; background: #000; overflow: hidden; }
   .ecran video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .ecran video.miroir { transform: scaleX(-1); }
+  .quarts { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; grid-template-rows: repeat(4, 1fr); pointer-events: none; }
+  .quarts > div { position: relative; overflow: hidden; }
+  .quarts > div.q-attente { background: rgba(0,0,0,.62); }
+  .quarts > div.q-actif { outline: 4px solid var(--accent); outline-offset: -4px; }
+  .quarts > div canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .quarts > div span { position: absolute; left: 10px; top: 8px; font-size: 14px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); padding: 3px 9px; border-radius: 999px; }
   .cadre169 { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 3px solid rgba(255,255,255,.85);
     box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
   .surcouche { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
@@ -186,7 +192,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.13" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.14" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -195,6 +201,7 @@
     <div class="roles">
       <button class="btn" id="b-creer-v"><span class="ico">▯</span><span>Format vertical<small>3 photos horizontales empilées (1080 × 1920)</small></span></button>
       <button class="btn" id="b-creer-h"><span class="ico">▭</span><span>Format horizontal<small>3 photos verticales côte à côte (1920 × 1080)</small></span></button>
+      <button class="btn" id="b-creer-c"><span class="ico">🧩</span><span>Cadavre exquis<small>4 morceaux de photos empilés pour former un seul corps (1080 × 1920)</small></span></button>
     </div>
     <h2>Rejoindre une session</h2>
     <input type="text" class="code" id="i-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
@@ -294,6 +301,7 @@
   <div class="ecran" id="ecran-pm">
     <video id="video-pm" playsinline muted autoplay></video>
     <div class="cadre169" id="cadre-pm"></div>
+    <div class="quarts" id="quarts-pm" hidden><div></div><div></div><div></div><div></div></div>
     <div class="flash" id="flash-pm"></div>
     <div class="barre-haut">
       <button class="pastille" id="b-quitter-pm">‹ Quitter</button>
@@ -345,6 +353,7 @@
   <div class="ecran">
     <video id="video-man" playsinline muted autoplay></video>
     <div class="cadre169" id="cadre-man"></div>
+    <div class="quarts" id="quarts-man" hidden><div></div><div></div><div></div><div></div></div>
     <div class="flash" id="flash-man"></div>
     <div class="barre-haut">
       <button class="pastille" id="b-quitter-man">‹ Quitter</button>
@@ -385,13 +394,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.13" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.14" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.13" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.14" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -402,7 +411,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.13"></script>
+<script src="lib/qrcode.js?v=1.14"></script>
 <script>
 (function () {
 'use strict';
@@ -420,13 +429,18 @@ var MONTAGE = { marge: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 //  horizontal : 1920 × 1080, 3 photos verticales rognées (584 × 880, environ 2:3) côte à côte, bande de 140 px en bas
 var FORMATS = {
   vertical: { l: 1080, h: 1920, ratio: 16 / 9 },
-  horizontal: { l: 1920, h: 1080, bande: 140, ratio: 584 / 880, logoH: 100 }
+  horizontal: { l: 1920, h: 1080, bande: 140, ratio: 584 / 880, logoH: 100 },
+  // cadavre exquis : une seule zone photo 960 × 1670 (presque 9:16), faite de 4 bandes prises l'une après l'autre
+  cadavre: { l: 1080, h: 1920, bande: 190, ratio: 960 / 1670, photos: 4 }
 };
+function nbPhotos() { return FORMATS[formatActuel()].photos || 3; }
+function texteEtape(i) { return (formatActuel() === 'cadavre' ? 'Morceau ' : 'Photo ') + (i + 1) + ' / ' + nbPhotos(); }
+function vertical() { return formatActuel() !== 'vertical'; }   // photos prises téléphone à la verticale
 function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'; }
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.13';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.14';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -567,7 +581,7 @@ function montrer(vue) {
   sorties.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
   document.querySelectorAll('.vue').forEach(function (v) { v.hidden = v.id !== 'v-' + vue; });
   document.body.classList.toggle('tel-actif', vue === 'photomaton-tel' || vue === 'manuel');
-  var horiz = formatActuel() === 'horizontal';
+  var horiz = vertical();
   document.body.classList.toggle('veut-portrait', horiz);
   document.body.classList.toggle('veut-paysage', !horiz);
   document.querySelectorAll('.t-sens').forEach(function (e) { e.textContent = horiz ? 'Dans cette session, les photos se prennent à la verticale.' : 'Les photos se prennent à l\'horizontale.'; });
@@ -618,7 +632,7 @@ function avecFormat(code, suite) {
     .catch(function (e) { if (e.statut === 404) sessionFinie(code); else { etat.format = 'vertical'; suite(); } });
 }
 function noterFormat(code, f) {
-  etat.format = f === 'horizontal' ? 'horizontal' : 'vertical';
+  etat.format = FORMATS[f] ? f : 'vertical';
   memoriser(function (m) { m.formats = m.formats || {}; m.formats[code] = etat.format; });
 }
 
@@ -652,6 +666,7 @@ function creer(format, b) {
 }
 $('b-creer-v').addEventListener('click', function () { creer('vertical', this); });
 $('b-creer-h').addEventListener('click', function () { creer('horizontal', this); });
+$('b-creer-c').addEventListener('click', function () { creer('cadavre', this); });
 function rejoindre() {
   var code = $('i-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!CODE_RE.test(code)) { message('m-accueil', 'Le code fait 6 caractères.', true); return; }
@@ -682,7 +697,10 @@ function vueSession() {
   if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
   else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
   var f = (memoire().formats || {})[code];
-  function ecrireFormat(f) { $('t-format').textContent = f === 'horizontal' ? 'Format horizontal : 3 photos verticales côte à côte' : 'Format vertical : 3 photos horizontales empilées'; }
+  function ecrireFormat(f) {
+    $('t-format').textContent = f === 'horizontal' ? 'Format horizontal : 3 photos verticales côte à côte'
+      : f === 'cadavre' ? 'Cadavre exquis : 4 morceaux de photos pour un seul corps' : 'Format vertical : 3 photos horizontales empilées';
+  }
   $('t-format').textContent = ''; if (f) ecrireFormat(f);
   $('t-expire').textContent = '';
   appelS('session', code).then(function (j) {
@@ -910,7 +928,26 @@ function placerCadre(video, cadre) {
   if (vw / vh > r) { hc = vh; lc = vh * r; } else { lc = vw; hc = vw / r; }
   lc *= e; hc *= e;
   cadre.style.width = lc + 'px'; cadre.style.height = hc + 'px';
-  cadre.hidden = Math.abs(lc - lv) < 2 && Math.abs(hc - hv) < 2;
+  var q = cadre.parentNode.querySelector('.quarts');
+  if (q) { q.style.width = lc + 'px'; q.style.height = hc + 'px'; }
+  cadre.hidden = formatActuel() !== 'cadavre' && Math.abs(lc - lv) < 2 && Math.abs(hc - hv) < 2;
+}
+// Cadavre exquis : état des 4 quarts à l'écran (déjà pris = figé, en cours = encadré, à venir = assombri)
+function preparerQuarts(q) {
+  q.hidden = formatActuel() !== 'cadavre';
+  Array.prototype.forEach.call(q.children, function (d, i) {
+    d.innerHTML = ''; d.className = i === 0 ? 'q-actif' : 'q-attente';
+    if (i === 0) d.innerHTML = '<span>1</span>';
+  });
+}
+function figerQuart(q, i, photo) {
+  if (q.hidden) return;
+  var d = q.children[i], c = document.createElement('canvas'), h = photo.height / 4;
+  c.width = photo.width; c.height = Math.round(h);
+  c.getContext('2d').drawImage(photo, 0, i * h, photo.width, h, 0, 0, c.width, c.height);
+  d.className = 'q-fige'; d.innerHTML = ''; d.appendChild(c);
+  var s = q.children[i + 1];
+  if (s) { s.className = 'q-actif'; s.innerHTML = '<span>' + (i + 2) + '</span>'; }
 }
 // Capture une image (centrée) au rapport du format de la session
 function capturer(video, miroir) {
@@ -929,7 +966,15 @@ function monter(photos) {
   x.fillStyle = M.fond; x.fillRect(0, 0, F.l, F.h);
   x.imageSmoothingQuality = 'high';
   var basPhotos;
-  if (formatActuel() === 'horizontal') {
+  if (formatActuel() === 'cadavre') {
+    // Chaque bande reprend la même hauteur de l'image de la caméra : tête, buste, jambes, pieds
+    var lz = F.l - 2 * M.marge, hz = F.h - M.marge - F.bande, hb = hz / 4;
+    photos.forEach(function (p, i) {
+      var hs = p.height / 4;
+      x.drawImage(p, 0, i * hs, p.width, hs, M.marge, M.marge + i * hb, lz, hb);
+    });
+    basPhotos = M.marge + hz;
+  } else if (formatActuel() === 'horizontal') {
     var lp = Math.floor((F.l - 2 * M.marge - 2 * M.ecart) / 3), hp = F.h - M.marge - F.bande;
     photos.forEach(function (p, i) { x.drawImage(p, M.marge + i * (lp + M.ecart), M.marge, lp, hp); });
     basPhotos = M.marge + hp;
@@ -989,6 +1034,7 @@ function vuePhotomaton(telephone) {
   etat.occupe = false;
   $('b-go').hidden = false; $('chiffre-pm').hidden = true; $('travail-pm').hidden = true; $('etape-pm').hidden = true;
   message('m-pm', '');
+  preparerQuarts($('quarts-pm'));
   $('b-camera-pm').hidden = !telephone;
   if (telephone) $('b-plein-pm').hidden = true; else boutonPleinEcran($('b-plein-pm'));
   $('info-pm').textContent = telephone ? 'Pose le téléphone, place-toi dans le cadre, puis appuie.' : 'Placez-vous dans le cadre, puis appuyez sur le bouton.';
@@ -1030,8 +1076,8 @@ $('b-go').addEventListener('click', function () {
   var p = (pm.tel ? Promise.resolve() : chargerReglages().then(function () { duree = pm.reglages.compte || DEFAUT.compte; }));
   function seance(i) {
     if (etat.vue !== vueDepart) return Promise.reject(new Error('quitté'));
-    if (i >= 3) return Promise.resolve();
-    $('etape-pm').hidden = false; $('etape-pm').textContent = 'Photo ' + (i + 1) + ' / 3';
+    if (i >= nbPhotos()) return Promise.resolve();
+    $('etape-pm').hidden = false; $('etape-pm').textContent = texteEtape(i);
     var ch = $('chiffre-pm'); ch.hidden = false;
     var n = duree;
     function tic() {
@@ -1042,7 +1088,8 @@ $('b-go').addEventListener('click', function () {
     }
     return tic().then(function () {
       ch.hidden = true;
-      photos.push(capturer(video, miroir));
+      var ph = capturer(video, miroir);
+      photos.push(ph); figerQuart($('quarts-pm'), i, ph);
       flash($('flash-pm'));
       return attendre(500);
     }).then(function () { return seance(i + 1); });
@@ -1059,7 +1106,7 @@ $('b-go').addEventListener('click', function () {
     if (e && e.message === 'quitté') return;
     etat.occupe = false;
     message('m-pm', 'Problème : ' + (e && e.message), true);
-    $('b-go').hidden = false; $('travail-pm').hidden = true;
+    $('b-go').hidden = false; $('travail-pm').hidden = true; preparerQuarts($('quarts-pm'));
   });
 });
 
@@ -1105,7 +1152,7 @@ function afficherResultat(code, m) {
 function vueTelephone() { montrer('tel'); }
 function bonneOrientation() {
   var portrait = matchMedia('(orientation: portrait)').matches;
-  return formatActuel() === 'horizontal' ? portrait : !portrait;
+  return vertical() ? portrait : !portrait;
 }
 $('b-mode-pose').addEventListener('click', function () { vuePhotomaton(true); });
 $('b-mode-manuel').addEventListener('click', function () { vueManuel(); });
@@ -1116,7 +1163,8 @@ function vueManuel() {
   man.face = memoire().face || 'user';
   man.photos = [];
   etat.occupe = false;
-  $('vignettes').innerHTML = ''; $('etape-man').textContent = 'Photo 1 / 3';
+  $('vignettes').innerHTML = ''; $('etape-man').textContent = texteEtape(0);
+  preparerQuarts($('quarts-man'));
   $('travail-man').hidden = true; $('b-declencher').disabled = false; message('m-man', '');
   sorties.push(function () { arreterCamera(); etat.occupe = false; });
   var video = $('video-man');
@@ -1135,19 +1183,20 @@ $('b-camera-man').addEventListener('click', function () {
 });
 $('b-quitter-man').addEventListener('click', function () { if (!etat.occupe) aller('#s=' + etat.code + '&r=telephone'); });
 $('b-declencher').addEventListener('click', function () {
-  if (etat.occupe || man.photos.length >= 3) return;
+  if (etat.occupe || man.photos.length >= nbPhotos()) return;
   if (!bonneOrientation()) return;
   var video = $('video-man');
   if (!video.videoWidth) return;
   var c = capturer(video, man.face === 'user');
   man.photos.push(c);
   flash($('flash-man'));
-  var vl = formatActuel() === 'horizontal' ? 60 : 96, vh = Math.round(vl / ratioPhoto());
+  figerQuart($('quarts-man'), man.photos.length - 1, c);
+  var vl = formatActuel() === 'vertical' ? 96 : 60, vh = Math.round(vl / ratioPhoto());
   var v = document.createElement('canvas'); v.width = vl * 2; v.height = vh * 2;
   v.style.width = vl + 'px'; v.style.height = vh + 'px';
   v.getContext('2d').drawImage(c, 0, 0, v.width, v.height);
-  $('vignettes').appendChild(v);
-  if (man.photos.length < 3) { $('etape-man').textContent = 'Photo ' + (man.photos.length + 1) + ' / 3'; return; }
+  if (formatActuel() !== 'cadavre') $('vignettes').appendChild(v);
+  if (man.photos.length < nbPhotos()) { $('etape-man').textContent = texteEtape(man.photos.length); return; }
   etat.occupe = true;
   $('b-declencher').disabled = true; $('etape-man').textContent = 'C\'est dans la boîte !';
   $('travail-man').hidden = false;

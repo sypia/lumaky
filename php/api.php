@@ -173,7 +173,8 @@ switch ($action) {
       'expire' => time() + DUREE_VIE,
       'reglages' => REGLAGES_DEFAUT,
       // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
-      'format' => (($_POST['format'] ?? '') === 'horizontal') ? 'horizontal' : 'vertical',
+      // cadavre : cadavre exquis, 4 bandes empilées sans séparation (1080 × 1920)
+      'format' => in_array($_POST['format'] ?? '', ['horizontal', 'cadavre'], true) ? $_POST['format'] : 'vertical',
     ];
     ecrire_json(dossier_session($s) . '/session.json', $session);
     ecrire_json(dossier_session($s) . '/photos.json', []);
