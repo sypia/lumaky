@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.7">
+<meta name="lumaky-version" content="1.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -170,7 +170,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.7" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.8" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -260,6 +260,10 @@
       <div class="doux petit" style="margin-top:10px">Code admin</div>
       <div class="code-grand" id="t-admin-r" style="font-size:30px"></div>
     </div>
+    <h2>Fin de la session</h2>
+    <p class="doux petit">Clôturer efface définitivement toutes les photos et la session. Les QR codes ne marcheront plus, et les photomatons et diaporamas reviendront à l'accueil. Pense à télécharger le ZIP avant.</p>
+    <button class="btn danger" id="b-cloturer">Clôturer la session et effacer les photos</button>
+    <div class="message" id="m-cloturer"></div>
   </div>
 </section>
 
@@ -358,13 +362,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.7" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.8" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.7" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.8" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -372,7 +376,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.7"></script>
+<script src="lib/qrcode.js?v=1.8"></script>
 <script>
 (function () {
 'use strict';
@@ -387,7 +391,7 @@ var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode p
 var MONTAGE = { l: 1080, h: 1920, marge: 60, haut: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.7';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.8';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -505,6 +509,8 @@ document.querySelectorAll('[data-aller]').forEach(function (b) {
 function vueAccueil() {
   montrer('accueil');
   message('m-accueil', '');
+  var finie = memoire().finie;
+  if (finie) { message('m-accueil', 'La session ' + finie + ' n\'existe pas ou a été clôturée.'); memoriser(function (m) { delete m.finie; }); }
   var d = memoire().derniere;
   $('reprendre').hidden = !d;
   if (d) $('b-reprendre').textContent = 'Reprendre la session ' + d;
@@ -548,7 +554,7 @@ function vueSession() {
   if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
   else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
   appel('session', { query: '&code=' + code }).catch(function (e) {
-    if (e.statut === 404) { memoriser(function (x) { if (x.derniere === code) delete x.derniere; }); alert('Cette session n\'existe pas ou plus.'); aller('#'); }
+    if (e.statut === 404) sessionFinie(code);
   });
 }
 document.querySelectorAll('[data-role]').forEach(function (b) {
@@ -572,7 +578,8 @@ function vueReglages() {
   if (!admin) { aller('#s=' + code); return; }
   montrer('reglages');
   $('t-code-r').textContent = code; $('t-code-r2').textContent = code; $('t-admin-r').textContent = admin;
-  message('m-reglages', ''); message('m-zip', '');
+  message('m-reglages', ''); message('m-zip', ''); message('m-cloturer', '');
+  confirmeCloture = false; $('b-cloturer').disabled = false; $('b-cloturer').textContent = 'Clôturer la session et effacer les photos';
   appel('liste', { query: '&code=' + code }).then(function (j) {
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     afficherGalerie(code, j.photos);
@@ -651,6 +658,29 @@ $('b-zip').addEventListener('click', function () {
     });
   }).catch(function (e) { message('m-zip', 'Téléchargement interrompu. ' + texteErreur(e), true); })
     .finally(function () { b.disabled = false; });
+});
+
+// Session clôturée (ici ou depuis un autre appareil) : on l'oublie et on revient à l'accueil
+function sessionFinie(code) {
+  memoriser(function (m) {
+    if (m.derniere === code) delete m.derniere;
+    if (m.admins) delete m.admins[code];
+    m.finie = code;
+  });
+  etat.occupe = false;
+  aller('#');
+}
+var confirmeCloture = false;
+$('b-cloturer').addEventListener('click', function () {
+  var code = etat.code, b = this;
+  if (!confirmeCloture) {
+    confirmeCloture = true; b.textContent = 'Confirmer : tout effacer';
+    message('m-cloturer', 'Appuie encore une fois pour effacer définitivement les photos de la session ' + code + '.', true);
+    return;
+  }
+  b.disabled = true; message('m-cloturer', 'Effacement…');
+  appel('cloturer', { form: { code: code, admin: adminConnu(code) } }).then(function () { sessionFinie(code); })
+    .catch(function (e) { b.disabled = false; message('m-cloturer', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
 });
 
 // ZIP sans compression (les JPEG ne se compressent presque pas)
@@ -804,7 +834,7 @@ function vuePhotomaton(telephone) {
 }
 function chargerReglages() {
   return appel('session', { query: '&code=' + etat.code }).then(function (j) { pm.reglages = j.reglages; })
-    .catch(function () {});
+    .catch(function (e) { if (e.statut === 404) sessionFinie(etat.code); });
 }
 $('b-camera-pm').addEventListener('click', function () {
   pm.face = pm.face === 'user' ? 'environment' : 'user';
@@ -1038,7 +1068,8 @@ function vueDiaporama() {
       premiere = premiere || (index < 0 && !nouvelles.length);
       if (premiere && photos.length) { index = photos.length - 2; montrerSuivante(); }
       else if (nouvelles.length && !enTransition) { clearTimeout(minuterie); montrerSuivante(); }
-    }).catch(function () {}).finally(function () { if (vivant) poll = setTimeout(charger, POLL_DIAPO); });
+    }).catch(function (e) { if (e.statut === 404) { vivant = false; sessionFinie(code); } })
+      .finally(function () { if (vivant) poll = setTimeout(charger, POLL_DIAPO); });
   }
   var enTransition = false;
   var jeton = 0;

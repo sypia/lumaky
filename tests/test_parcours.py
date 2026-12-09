@@ -1,7 +1,7 @@
 """Test complet de Lumaky avec une fausse caméra.
 Lancer d'abord tests/serveurs.sh, puis : python3 tests/test_parcours.py [dossier_captures]
 """
-import json, sys, os, time, zipfile, io, urllib.request
+import json, sys, os, time, zipfile, io, urllib.request, urllib.error
 from playwright.sync_api import sync_playwright
 
 SITE = 'http://127.0.0.1:8098/'
@@ -191,6 +191,30 @@ with sync_playwright() as pw:
     ok(len(api('liste&code=' + code)['photos']) == 3 and p.evaluate("document.querySelectorAll('#galerie img').length") == 3, 'photo supprimée (serveur et galerie)')
     d.wait_for_function("window.__diapo().photos === 3", timeout=10000)
     ok(avant == 4, 'diaporama : la photo supprimée disparaît')
+
+    # 8 bis. Clôturer une session de test (avec photo) : tout est effacé, le diaporama revient à l'accueil
+    r2 = api('creer', x=1); c2, a2 = r2['code'], r2['admin']
+    from PIL import Image
+    tampon = io.BytesIO(); Image.new('RGB', (1080, 1920), 'white').save(tampon, 'JPEG')
+    corps = (f'--zz\r\nContent-Disposition: form-data; name="code"\r\n\r\n{c2}\r\n--zz\r\nContent-Disposition: form-data; name="image"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + tampon.getvalue() + b'\r\n--zz--\r\n'
+    urllib.request.urlopen(urllib.request.Request(API + '?a=envoyer', corps, {'Content-Type': 'multipart/form-data; boundary=zz'}))
+    ok(len(api('liste&code=' + c2)['photos']) == 1, 'clôture : session de test avec une photo')
+    p.evaluate(f"localStorage.setItem('lumaky.v1', JSON.stringify({{admins: {{'{c2}': '{a2}'}}}}))")
+    ctx5, d2 = page_neuve(nav, viewport={'width': 1280, 'height': 720})
+    d2.goto(f'{SITE}#s={c2}&r=diaporama'); d2.wait_for_selector('#v-diaporama:not([hidden])')
+    p.goto(f'{SITE}#s={c2}&r=reglages'); p.reload(); p.wait_for_selector('#v-reglages:not([hidden])')
+    p.click('#b-cloturer'); time.sleep(0.3)
+    ok(api('session&code=' + c2)['code'] == c2, 'clôture : rien avant confirmation')
+    p.click('#b-cloturer'); p.wait_for_selector('#v-accueil:not([hidden])', timeout=10000)
+    ok('clôturée' in p.inner_text('#m-accueil'), 'clôture : retour à l\'accueil avec message')
+    try:
+        api('session&code=' + c2); ok(False, 'clôture : session effacée sur le serveur')
+    except urllib.error.HTTPError as e:
+        ok(e.code == 404, 'clôture : session effacée sur le serveur')
+    import os
+    ok(not os.path.exists(os.path.join(os.environ.get('TMPDIR', '/tmp'), 'lumaky-php/data/sessions', c2)), 'clôture : dossier de la session supprimé')
+    d2.wait_for_selector('#v-accueil:not([hidden])', timeout=10000)
+    ok(True, 'clôture : le diaporama revient à l\'accueil')
 
     # 9. Rejoindre avec le code tapé, code inconnu
     p.goto(SITE); p.fill('#i-code', 'ZZZZZZ'); p.click('#b-rejoindre'); time.sleep(0.5)

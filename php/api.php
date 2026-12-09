@@ -216,6 +216,23 @@ switch ($action) {
     repondre(['ok' => true, 'n' => count($liste)]);
   }
 
+  case 'cloturer': {
+    // Clôture la session : efface définitivement toutes les photos et la session elle-même.
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
+    $code = strtoupper($_POST['code'] ?? '');
+    $s = lire_session($code);
+    if (!admin_ok($s, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
+    $d = dossier_session($code);
+    foreach ([$d . '/photos', $d] as $dossier) {
+      foreach (@scandir($dossier) ?: [] as $n) {
+        if ($n !== '.' && $n !== '..' && is_file($dossier . '/' . $n)) { @unlink($dossier . '/' . $n); }
+      }
+      @rmdir($dossier);
+    }
+    if (is_dir($d)) { erreur('effacement incomplet', 500); }
+    repondre(['ok' => true]);
+  }
+
   case 'liste': {
     $code = strtoupper($_GET['code'] ?? '');
     $s = lire_session($code);
