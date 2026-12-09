@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     i.goto(f'{SITE}#s={code}&r=photomaton')
     i.wait_for_function("document.getElementById('video-pm').videoWidth > 0"); time.sleep(0.4)
     r = i.evaluate("(() => { const c = document.getElementById('cadre-pm'); return [c.hidden, parseFloat(c.style.width) / parseFloat(c.style.height)]; })()")
-    ok(not r[0] and abs(r[1] - 584 / 830) < 0.01, f'iPad paysage : cadre vertical 7:10 affiché ({r})')
+    ok(not r[0] and abs(r[1] - 584 / 880) < 0.01, f'iPad paysage : cadre vertical 2:3 affiché ({r})')
     i.screenshot(path=f'{SORTIE}/h-01-ipad.png')
     i.click('#b-go'); i.wait_for_selector('#qr-resultat svg', timeout=20000); time.sleep(0.3)
     i.screenshot(path=f'{SORTIE}/h-02-resultat-ipad.png')
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     d.goto(f'{SITE}#s={code}&r=diaporama'); d.wait_for_selector('#diapo-coin:not([hidden])', timeout=10000); time.sleep(1.2)
     d.screenshot(path=f'{SORTIE}/h-06-diaporama.png')
     haut = d.evaluate("document.getElementById('diapo-coin').getBoundingClientRect().top")
-    ok(d.evaluate("document.getElementById('diapo').classList.contains('paysage')") and haut >= 1080 - 190, f'diaporama : QR dans la bande du bas (haut à {haut:.0f} px)')
+    ok(d.evaluate("document.getElementById('diapo').classList.contains('paysage')") and haut >= 1080 - 140, f'diaporama : QR dans la bande du bas (haut à {haut:.0f} px)')
     # Galerie des réglages
     p.goto(f'{SITE}#s={code}&r=reglages'); p.reload()
     p.wait_for_function("document.querySelectorAll('#galerie img').length === 2")

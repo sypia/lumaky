@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.9">
+<meta name="lumaky-version" content="1.10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -137,8 +137,8 @@
   .diapo .coin { position: absolute; right: 2.5vmin; bottom: 2.5vmin; background: #fff; color: #111; border-radius: 12px;
     padding: 1.2vmin; width: min(22vmin, 220px); text-align: center; cursor: default; }
   .diapo .coin .qr { padding: 0; }
-  .diapo.paysage .coin { display: flex; align-items: center; gap: 1.2vmin; width: auto; padding: 1vmin; right: 1.5vmin; bottom: 1.5vmin; text-align: left; }
-  .diapo.paysage .coin .qr { width: 11vmin; }
+  .diapo.paysage .coin { display: flex; align-items: center; gap: 1.2vmin; width: auto; padding: .8vmin; right: 1vmin; bottom: 1vmin; text-align: left; }
+  .diapo.paysage .coin .qr { width: 9.5vmin; }
   .diapo.paysage .coin .logo-coin { display: none; }
   .diapo.paysage .coin div.t { margin-top: 0; }
   .diapo .coin div.t { font-size: min(2.2vmin, 18px); font-weight: 700; margin-top: .8vmin; line-height: 1.2; }
@@ -182,7 +182,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.9" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.10" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -378,13 +378,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.9" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.10" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.9" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.10" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -392,7 +392,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.9"></script>
+<script src="lib/qrcode.js?v=1.10"></script>
 <script>
 (function () {
 'use strict';
@@ -407,16 +407,16 @@ var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode p
 var MONTAGE = { marge: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 // Deux formats, choisis à la création de la session
 //  vertical : 1080 × 1920, 3 photos 16:9 empilées, bande du logo en bas
-//  horizontal : 1920 × 1080, 3 photos verticales rognées (584 × 830, environ 7:10) côte à côte, bande de 190 px en bas
+//  horizontal : 1920 × 1080, 3 photos verticales rognées (584 × 880, environ 2:3) côte à côte, bande de 140 px en bas
 var FORMATS = {
   vertical: { l: 1080, h: 1920, ratio: 16 / 9 },
-  horizontal: { l: 1920, h: 1080, bande: 190, ratio: 584 / 830 }
+  horizontal: { l: 1920, h: 1080, bande: 140, ratio: 584 / 880, logoH: 100 }
 };
 function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'; }
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.9';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.10';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -834,7 +834,7 @@ function monter(photos) {
   }
   return logoMontage.then(function (logo) {
     if (logo) {
-      var h = Math.min(M.logoH, logo.naturalHeight), l = Math.round(logo.naturalWidth * h / logo.naturalHeight);
+      var h = Math.min(F.logoH || M.logoH, logo.naturalHeight), l = Math.round(logo.naturalWidth * h / logo.naturalHeight);
       x.drawImage(logo, Math.round((F.l - l) / 2), Math.round(basPhotos + (F.h - basPhotos - h) / 2), l, h);
     }
     return new Promise(function (r) { c.toBlob(function (b) { r(b); }, 'image/jpeg', 0.9); });

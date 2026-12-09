@@ -4,9 +4,9 @@ Photomaton à partager : 3 photos montées dans une image, récupérables par QR
 
 Deux formats, choisis à la création de la session :
 - vertical : 1080 × 1920, 3 photos 16:9 empilées ;
-- horizontal : 1920 × 1080, 3 photos verticales (584 × 830, environ 7:10) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
+- horizontal : 1920 × 1080, 3 photos verticales (584 × 880, environ 2:3) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
 
-Marges de 60 px, bande blanche en bas avec le logo (façon Polaroid).
+Marges de 60 px, bande blanche en bas avec le logo, façon Polaroid (environ 190 px en vertical, 140 px en horizontal).
 
 ## Organisation
 
