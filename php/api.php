@@ -30,6 +30,9 @@ const REGLAGES_DEFAUT = [
   'diapo' => 10,     // secondes par montage dans le diaporama
   'scan' => 10,      // secondes de descente de la ligne (mode scanner)
 ];
+// Modes de prise : vertical (3 photos 16:9 empilées, 1080 × 1920), horizontal (3 photos verticales, 1920 × 1080),
+// cadavre (cadavre exquis, 4 bandes, 1080 × 1920), scanner (ligne qui descend, 1080 × 1920)
+const MODES = ['vertical', 'horizontal', 'cadavre', 'scanner'];
 const REGLAGES_BORNES = [
   'compte' => [1, 30],
   'resultat' => [5, 600],
@@ -68,6 +71,17 @@ function param_session() {
   $s = strtolower($_GET['s'] ?? $_POST['s'] ?? '');
   if (!session_valide($s)) { erreur('session invalide'); }
   return $s;
+}
+
+// Modes acceptés par une session (les sessions plus anciennes n'avaient qu'un « format »)
+function modes_session($d) {
+  $m = $d['modes'] ?? [$d['format'] ?? 'vertical'];
+  return array_values(array_intersect(MODES, $m));
+}
+function lire_modes($texte) {
+  $m = array_values(array_intersect(MODES, explode(',', (string) $texte)));
+  if (!$m) { erreur('au moins un mode attendu'); }
+  return $m;
 }
 
 function expiration($d) { return (int) ($d['expire'] ?? (($d['cree'] ?? 0) + DUREE_VIE)); }
@@ -175,12 +189,11 @@ switch ($action) {
       'expire' => time() + DUREE_VIE,
       'reglages' => REGLAGES_DEFAUT,
       // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
-      // cadavre : cadavre exquis, 4 bandes empilées sans séparation (1080 × 1920) ; scanner : ligne qui descend (1080 × 1920)
-      'format' => in_array($_POST['format'] ?? '', ['horizontal', 'cadavre', 'scanner'], true) ? $_POST['format'] : 'vertical',
+      'modes' => lire_modes($_POST['modes'] ?? ($_POST['format'] ?? 'vertical')),
     ];
     ecrire_json(dossier_session($s) . '/session.json', $session);
     ecrire_json(dossier_session($s) . '/photos.json', []);
-    repondre(['admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format'], 'expire' => $session['expire']]);
+    repondre(['admin' => $admin, 'reglages' => $session['reglages'], 'modes' => $session['modes'], 'expire' => $session['expire']]);
   }
 
   case 'session': {
@@ -188,7 +201,7 @@ switch ($action) {
     $d = lire_session($s);
     repondre([
       'reglages' => $d['reglages'] + REGLAGES_DEFAUT,
-      'format' => $d['format'] ?? 'vertical',
+      'modes' => modes_session($d),
       'expire' => expiration($d),
       'photos' => count(lister_photos($s)),
     ]);
@@ -210,8 +223,9 @@ switch ($action) {
     $entree = json_decode($_POST['reglages'] ?? '{}', true);
     if (!is_array($entree)) { erreur('réglages illisibles'); }
     $d['reglages'] = nettoyer_reglages($entree, $d['reglages'] + REGLAGES_DEFAUT);
+    if (isset($_POST['modes'])) { $d['modes'] = lire_modes($_POST['modes']); unset($d['format']); }
     ecrire_json(dossier_session($s) . '/session.json', $d);
-    repondre(['reglages' => $d['reglages']]);
+    repondre(['reglages' => $d['reglages'], 'modes' => modes_session($d)]);
   }
 
   case 'envoyer': {
@@ -267,7 +281,7 @@ switch ($action) {
   case 'liste': {
     $s = param_session();
     $d = lire_session($s);
-    repondre(['reglages' => $d['reglages'] + REGLAGES_DEFAUT, 'format' => $d['format'] ?? 'vertical', 'expire' => expiration($d), 'photos' => lister_photos($s)]);
+    repondre(['reglages' => $d['reglages'] + REGLAGES_DEFAUT, 'modes' => modes_session($d), 'expire' => expiration($d), 'photos' => lister_photos($s)]);
   }
 
   case 'image': {

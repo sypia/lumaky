@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.15">
+<meta name="lumaky-version" content="1.16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -77,6 +77,29 @@
   .ecran { position: fixed; inset: 0; background: #000; overflow: hidden; }
   .ecran video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .ecran video.miroir { transform: scaleX(-1); }
+  /* Cases à cocher des modes */
+  .choix-modes { display: grid; gap: 10px; }
+  .choix-modes label { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon);
+    background: var(--surface); cursor: pointer; }
+  .choix-modes label:has(input:checked) { border-color: var(--accent); }
+  .choix-modes input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
+  .choix-modes .ico { font-size: 24px; width: 32px; text-align: center; flex: none; }
+  .choix-modes b { display: block; }
+  .choix-modes small { color: var(--doux); font-size: 14px; }
+  /* Écran d'attente du photomaton posé : pas de caméra, un bouton par mode */
+  .attente-pm { position: absolute; inset: 0; background: var(--fond); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3vmin; padding: 80px 24px 40px; text-align: center; }
+  .attente-pm img { width: min(36vmin, 260px); height: auto; }
+  .attente-pm h2 { font-size: min(5vmin, 40px); margin: 0; }
+  .boutons-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 2.5vmin; max-width: 1100px; }
+  .boutons-modes button { width: min(38vmin, 260px); aspect-ratio: 1; border-radius: 28px; border: 0; background: var(--accent); color: var(--accent-texte);
+    font-size: min(4vmin, 26px); font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin; padding: 12px; }
+  .boutons-modes button .ico { font-size: min(10vmin, 64px); line-height: 1; }
+  .boutons-modes button small { font-size: min(2.4vmin, 16px); font-weight: 600; opacity: .75; }
+  .modes-tel { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .modes-tel button { flex: 1 1 40%; min-height: 48px; border-radius: 999px; border: 1px solid var(--trait); background: var(--surface); color: var(--texte);
+    font-size: 16px; font-weight: 600; cursor: pointer; }
+  .modes-tel button.choisi { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); }
   .quarts { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; grid-template-rows: repeat(4, 1fr); pointer-events: none; }
   .quarts > div { position: relative; overflow: hidden; }
   .quarts > div.q-attente { background: rgba(0,0,0,.62); }
@@ -98,7 +121,7 @@
   @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
   .gros-bouton { width: min(60vmin, 360px); height: min(60vmin, 360px); border-radius: 50%; border: 6px solid #fff;
     background: var(--accent); color: var(--accent-texte); font-size: min(7vmin, 40px); font-weight: 800; cursor: pointer; }
-  .barre-haut { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+  .barre-haut { z-index: 5; position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
     right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
   .barre-haut > * { pointer-events: auto; }
   .pastille { background: rgba(0,0,0,.55); color: #fff; border: 0; border-radius: 999px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
@@ -195,18 +218,16 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.15" alt="Lumaky" width="160" height="80"></h1>
-    <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
+    <h1 class="titre-logo"><img src="logo.png?v=1.16" alt="Lumaky" width="160" height="80"></h1>
+    <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
     </div>
     <h2>Nouvelle session</h2>
-    <div class="roles">
-      <button class="btn" id="b-creer-v"><span class="ico">▯</span><span>Format vertical<small>3 photos horizontales empilées (1080 × 1920)</small></span></button>
-      <button class="btn" id="b-creer-h"><span class="ico">▭</span><span>Format horizontal<small>3 photos verticales côte à côte (1920 × 1080)</small></span></button>
-      <button class="btn" id="b-creer-s"><span class="ico">〰️</span><span>Scanner<small>Une ligne descend et fige l'image au passage : bougez pendant le scan ! (1080 × 1920)</small></span></button>
-      <button class="btn" id="b-creer-c"><span class="ico">🧩</span><span>Cadavre exquis<small>4 morceaux de photos empilés pour former un seul corps (1080 × 1920)</small></span></button>
-    </div>
+    <p class="doux petit">Coche les modes que les invités pourront choisir.</p>
+    <div class="choix-modes" id="modes-creation"></div>
+    <button class="btn principal" id="b-creer" style="margin-top:12px">Créer la session</button>
+    <div class="message" id="m-creer"></div>
     <h2>Rejoindre une session</h2>
     <input type="text" class="code" id="i-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
     <button class="btn" id="b-rejoindre" style="margin-top:12px">Rejoindre</button>
@@ -270,6 +291,8 @@
     <div class="reglage"><label for="r-compte">Compte à rebours (secondes)</label><input type="number" id="r-compte" min="1" max="30" inputmode="numeric"></div>
     <div class="reglage"><label for="r-resultat">Affichage du résultat (secondes)</label><input type="number" id="r-resultat" min="5" max="600" inputmode="numeric"></div>
     <div class="reglage"><label for="r-diapo">Diaporama : durée par montage (secondes)</label><input type="number" id="r-diapo" min="2" max="120" inputmode="numeric"></div>
+    <h2 style="font-size:18px">Modes acceptés</h2>
+    <div class="choix-modes" id="modes-reglages"></div>
     <div class="reglage" id="reglage-scan" hidden><label for="r-scan">Scanner : durée de la descente (secondes)</label><input type="number" id="r-scan" min="3" max="60" inputmode="numeric"></div>
     <button class="btn principal" id="b-enregistrer-r" style="margin-top:16px">Enregistrer</button>
     <div class="message" id="m-reglages"></div>
@@ -323,7 +346,12 @@
       <div id="travail-pm" hidden style="font-size:24px;font-weight:700"><span class="attente"></span> Montage en cours…</div>
     </div>
     <div class="info-attente" id="info-pm"></div>
-    <div class="message erreur" id="m-pm" style="position:absolute;bottom:60px;left:0;right:0;text-align:center"></div>
+    <div class="attente-pm" id="attente-pm" hidden>
+      <img src="logo.png?v=1.16" alt="Lumaky">
+      <h2 id="t-attente-pm">Choisis ton mode</h2>
+      <div class="boutons-modes" id="boutons-modes"></div>
+    </div>
+    <div class="message erreur" id="m-pm" style="position:absolute;bottom:60px;left:0;right:0;text-align:center;z-index:4"></div>
   </div>
   <div class="tourner"><div class="ico">↻</div><h2>Tourne ton téléphone</h2><p class="doux t-sens">Les photos se prennent à l'horizontale.</p></div>
 </section>
@@ -345,10 +373,15 @@
 <section class="vue" id="v-tel" hidden>
   <div class="page">
     <button class="lien" data-aller="session">‹ Retour</button>
+    <div id="bloc-modes-tel">
+      <h2>Quel mode ?</h2>
+      <div class="modes-tel" id="modes-tel"></div>
+      <p class="doux petit" id="t-mode-tel"></p>
+    </div>
     <h2>Comment tu veux faire ?</h2>
     <div class="roles">
-      <button class="btn principal" id="b-mode-manuel"><span class="ico">👆</span><span>Je déclenche<small>J'appuie moi-même pour chacune des 3 photos</small></span></button>
-      <button class="btn" id="b-mode-pose"><span class="ico">⏱️</span><span>Je pose le téléphone<small>3 comptes à rebours de 5 secondes, comme un photomaton</small></span></button>
+      <button class="btn principal" id="b-mode-manuel"><span class="ico">👆</span><span>Je déclenche<small id="t-manuel">J'appuie moi-même pour chaque photo</small></span></button>
+      <button class="btn" id="b-mode-pose"><span class="ico">⏱️</span><span>Je pose le téléphone<small id="t-pose">Comptes à rebours de 5 secondes, comme un photomaton</small></span></button>
     </div>
     <p class="doux petit" style="margin-top:20px"><span id="t-sens-tel">Les photos se prennent téléphone tourné à l'horizontale.</span> Pas de deuxième essai : la photo ratée fait partie du jeu !</p>
   </div>
@@ -401,13 +434,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.15" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.16" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.15" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.16" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -418,7 +451,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.15"></script>
+<script src="lib/qrcode.js?v=1.16"></script>
 <script>
 (function () {
 'use strict';
@@ -444,6 +477,26 @@ var FORMATS = {
   scanner: { l: 1080, h: 1920, bande: 190, ratio: 960 / 1670, photos: 1 }
 };
 function estScanner() { return formatActuel() === 'scanner'; }
+var MODES = [
+  { id: 'vertical', ico: '▯', nom: 'Vertical', texte: '3 photos horizontales empilées' },
+  { id: 'horizontal', ico: '▭', nom: 'Horizontal', texte: '3 photos verticales côte à côte' },
+  { id: 'cadavre', ico: '🧩', nom: 'Cadavre exquis', texte: '4 morceaux pour former un seul corps' },
+  { id: 'scanner', ico: '〰️', nom: 'Scanner', texte: 'une ligne descend et fige l\'image : bougez !' }
+];
+function infosMode(id) { return MODES.filter(function (m) { return m.id === id; })[0] || MODES[0]; }
+// Cases à cocher des modes (création et réglages)
+function remplirChoixModes(boite, coches) {
+  boite.innerHTML = '';
+  MODES.forEach(function (m) {
+    var l = document.createElement('label');
+    l.innerHTML = '<input type="checkbox" value="' + m.id + '"' + (coches.indexOf(m.id) >= 0 ? ' checked' : '') + '>' +
+      '<span class="ico">' + m.ico + '</span><span><b>' + m.nom + '</b><small>' + m.texte + '</small></span>';
+    boite.appendChild(l);
+  });
+}
+function modesCoches(boite) {
+  return Array.prototype.filter.call(boite.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+}
 function nbPhotos() { return FORMATS[formatActuel()].photos || 3; }
 function texteEtape(i) {
   if (estScanner()) return 'Scanner';
@@ -454,7 +507,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.15';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.16';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -588,7 +641,7 @@ document.addEventListener('visibilitychange', function () {
 });
 
 // ---------------------------------------------------------------- Navigation
-var etat = { code: null, vue: null, occupe: false, format: 'vertical' };
+var etat = { code: null, vue: null, occupe: false, format: 'vertical', modes: ['vertical'] };
 var sorties = [];   // fonctions de nettoyage de la vue en cours
 
 function montrer(vue) {
@@ -623,9 +676,9 @@ function route() {
   etat.code = code;
   memoriser(function (m) { m.derniere = code; });
   switch (p.r) {
-    case 'photomaton': return avecFormat(code, function () { vuePhotomaton(false); });
+    case 'photomaton': return avecModes(code, function () { vuePhotomaton(false); });
     case 'diaporama': return vueDiaporama();
-    case 'telephone': return avecFormat(code, vueTelephone);
+    case 'telephone': return avecModes(code, vueTelephone);
     case 'reglages': return vueReglages();
     default: return vueSession();
   }
@@ -639,15 +692,15 @@ document.querySelectorAll('[data-aller]').forEach(function (b) {
 });
 
 // Format de la session : gardé en mémoire, sinon demandé au serveur
-function avecFormat(code, suite) {
-  var f = (memoire().formats || {})[code];
-  if (f) { etat.format = f; suite(); return; }
-  appelS('session', code).then(function (j) { noterFormat(code, j.format); suite(); })
-    .catch(function (e) { if (e.statut === 404) sessionFinie(code); else { etat.format = 'vertical'; suite(); } });
+// Modes acceptés par la session : demandés au serveur (ils peuvent changer dans les réglages)
+function avecModes(code, suite) {
+  appelS('session', code).then(function (j) { noterModes(j.modes); suite(); })
+    .catch(function (e) { if (e.statut === 404) sessionFinie(code); else { noterModes(etat.modes); suite(); } });
 }
-function noterFormat(code, f) {
-  etat.format = FORMATS[f] ? f : 'vertical';
-  memoriser(function (m) { m.formats = m.formats || {}; m.formats[code] = etat.format; });
+function noterModes(modes) {
+  etat.modes = (modes || []).filter(function (m) { return FORMATS[m]; });
+  if (!etat.modes.length) etat.modes = ['vertical'];
+  if (etat.modes.indexOf(etat.format) < 0) etat.format = etat.modes[0];
 }
 
 // ---------------------------------------------------------------- Accueil
@@ -661,27 +714,27 @@ function vueAccueil() {
   if (d) $('b-reprendre').textContent = 'Reprendre la session ' + d;
 }
 $('b-reprendre').addEventListener('click', function () { aller('#s=' + memoire().derniere); });
-function creer(format, b) {
-  b.disabled = true; message('m-accueil', 'Création…');
+function creer(b) {
+  var modes = modesCoches($('modes-creation'));
+  if (!modes.length) { message('m-creer', 'Coche au moins un mode.', true); return; }
+  b.disabled = true; message('m-creer', 'Création…');
   var essais = 0;
   function essai() {
     var code = codeAuHasard();
-    return appelS('creer', code, { form: { format: format } }).then(function (j) { j.code = code; return j; }, function (e) {
+    return appelS('creer', code, { form: { modes: modes.join(',') } }).then(function (j) { j.code = code; return j; }, function (e) {
       if (e.statut === 409 && ++essais < 5) return essai();   // code déjà pris : on en tire un autre
       throw e;
     });
   }
   essai().then(function (j) {
     memoriser(function (m) { m.admins = m.admins || {}; m.admins[j.code] = j.admin; m.nouvelle = j.code; });
-    noterFormat(j.code, j.format);
+    noterModes(j.modes);
     aller('#s=' + j.code);
-  }).catch(function (e) { message('m-accueil', texteErreur(e), true); })
+  }).catch(function (e) { message('m-creer', texteErreur(e), true); })
     .finally(function () { b.disabled = false; });
 }
-$('b-creer-v').addEventListener('click', function () { creer('vertical', this); });
-$('b-creer-h').addEventListener('click', function () { creer('horizontal', this); });
-$('b-creer-c').addEventListener('click', function () { creer('cadavre', this); });
-$('b-creer-s').addEventListener('click', function () { creer('scanner', this); });
+remplirChoixModes($('modes-creation'), ['vertical']);
+$('b-creer').addEventListener('click', function () { creer(this); });
 function rejoindre() {
   var code = $('i-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!CODE_RE.test(code)) { message('m-accueil', 'Le code fait 6 caractères.', true); return; }
@@ -711,16 +764,11 @@ function vueSession() {
   roles.querySelectorAll('.btn').forEach(function (b) { b.classList.remove('principal'); });
   if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
   else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
-  var f = (memoire().formats || {})[code];
-  function ecrireFormat(f) {
-    $('t-format').textContent = f === 'horizontal' ? 'Format horizontal : 3 photos verticales côte à côte'
-      : f === 'cadavre' ? 'Cadavre exquis : 4 morceaux de photos pour un seul corps'
-      : f === 'scanner' ? 'Scanner : une ligne descend et fige l\'image au passage' : 'Format vertical : 3 photos horizontales empilées';
-  }
-  $('t-format').textContent = ''; if (f) ecrireFormat(f);
+  $('t-format').textContent = '';
   $('t-expire').textContent = '';
   appelS('session', code).then(function (j) {
-    noterFormat(code, j.format); ecrireFormat(j.format);
+    noterModes(j.modes);
+    $('t-format').textContent = (etat.modes.length > 1 ? 'Modes : ' : 'Mode : ') + etat.modes.map(function (m) { return infosMode(m).nom; }).join(', ');
     if (j.expire) $('t-expire').textContent = 'Effacement automatique le ' + dateEffacement(j.expire);
   }).catch(function (e) {
     if (e.statut === 404) sessionFinie(code);
@@ -753,7 +801,8 @@ function vueReglages() {
   appelS('liste', code).then(function (j) {
     if (j.expire) $('t-expire-r').textContent = 'La session et toutes ses photos seront effacées automatiquement le ' + dateEffacement(j.expire) + ' (48 heures après sa création).';
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
-    $('r-scan').value = j.reglages.scan || DEFAUT.scan; $('reglage-scan').hidden = j.format !== 'scanner';
+    $('r-scan').value = j.reglages.scan || DEFAUT.scan; noterModes(j.modes);
+    remplirChoixModes($('modes-reglages'), etat.modes); majReglageScan();
     afficherGalerie(code, j.photos);
   }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
 }
@@ -765,13 +814,14 @@ function compterPhotos(n) {
 // Les miniatures sont déchiffrées dans le navigateur, 4 à la fois.
 function afficherGalerie(code, photos) {
   var g = $('galerie'); g.innerHTML = '';
-  g.classList.toggle('paysage', photos.length > 0 && photos[0].l > photos[0].h);
+  g.classList.toggle('paysage', photos.length > 0 && photos.every(function (p) { return p.l > p.h; }));
   compterPhotos(photos.length);
   var urls = [], file = [], vivant = true;
   sorties.push(function () { vivant = false; urls.forEach(function (u) { URL.revokeObjectURL(u); }); });
   photos.slice().reverse().forEach(function (ph) {
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-id', ph.id);
-    var i = document.createElement('img'); i.alt = '';
+    b.style.aspectRatio = ph.l + ' / ' + ph.h;
+    var i = document.createElement('img'); i.alt = ''; i.style.objectFit = 'contain';
     b.appendChild(i); b.addEventListener('click', function () { ouvrirVision(code, ph.id); });
     g.appendChild(b); file.push({ id: ph.id, img: i });
   });
@@ -814,11 +864,15 @@ $('b-vision-suppr').addEventListener('click', function () {
     fermerVision();
   }).catch(function (e) { b.disabled = false; message('m-vision', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
 });
+function majReglageScan() { $('reglage-scan').hidden = modesCoches($('modes-reglages')).indexOf('scanner') < 0; }
+$('modes-reglages').addEventListener('change', majReglageScan);
 $('b-enregistrer-r').addEventListener('click', function () {
-  var code = etat.code;
+  var code = etat.code, modes = modesCoches($('modes-reglages'));
+  if (!modes.length) { message('m-reglages', 'Coche au moins un mode.', true); return; }
   var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value, scan: +$('r-scan').value };
   message('m-reglages', 'Enregistrement…');
-  appelS('reglages', code, { form: { admin: adminConnu(code), reglages: JSON.stringify(r) } }).then(function (j) {
+  appelS('reglages', code, { form: { admin: adminConnu(code), reglages: JSON.stringify(r), modes: modes.join(',') } }).then(function (j) {
+    noterModes(j.modes);
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     $('r-scan').value = j.reglages.scan || DEFAUT.scan;
     message('m-reglages', 'Enregistré. Les photomatons et diaporamas l\'appliquent tout seuls.');
@@ -911,7 +965,10 @@ window.__creerZip = creerZip;
 
 // ---------------------------------------------------------------- Caméra
 var flux = null;
-function arreterCamera() { if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; } }
+function arreterCamera() {
+  if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; }
+  document.querySelectorAll('video').forEach(function (v) { v.srcObject = null; });
+}
 function demarrerCamera(video, face) {
   arreterCamera();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1085,25 +1142,65 @@ function vuePhotomaton(telephone) {
   pm.face = telephone ? (memoire().face || 'user') : 'user';
   montrer(telephone ? 'photomaton-tel' : 'photomaton');
   etat.occupe = false;
-  $('b-go').hidden = false; $('chiffre-pm').hidden = true; $('travail-pm').hidden = true; $('etape-pm').hidden = true;
+  $('chiffre-pm').hidden = true; $('travail-pm').hidden = true; $('etape-pm').hidden = true;
   message('m-pm', '');
-  preparerQuarts($('quarts-pm')); preparerScan($('scan-pm'));
   $('b-camera-pm').hidden = !telephone;
   if (telephone) $('b-plein-pm').hidden = true; else boutonPleinEcran($('b-plein-pm'));
-  $('info-pm').textContent = telephone ? 'Pose le téléphone, place-toi dans le cadre, puis appuie.' : 'Placez-vous dans le cadre, puis appuyez sur le bouton.';
   garderEcranAllume(true);
-  sorties.push(function () { arreterCamera(); garderEcranAllume(false); etat.occupe = false; });
   var video = $('video-pm');
-  demarrerCamera(video, pm.face).then(function () { placerCadre(video, $('cadre-pm')); })
-    .catch(function (e) { message('m-pm', erreurCamera(e), true); $('b-go').hidden = true; });
   var surRedim = function () { placerCadre(video, $('cadre-pm')); };
   window.addEventListener('resize', surRedim);
-  sorties.push(function () { window.removeEventListener('resize', surRedim); });
-  if (!telephone) chargerReglages();
+  sorties.push(function () { arreterCamera(); garderEcranAllume(false); etat.occupe = false; window.removeEventListener('resize', surRedim); });
+  if (telephone) {
+    // Téléphone posé : le mode est déjà choisi, la caméra s'allume pour se placer
+    $('attente-pm').hidden = true; $('b-go').hidden = false;
+    preparerQuarts($('quarts-pm')); preparerScan($('scan-pm'));
+    $('info-pm').textContent = 'Pose le téléphone, place-toi dans le cadre, puis appuie.';
+    demarrerCamera(video, pm.face).then(function () { placerCadre(video, $('cadre-pm')); })
+      .catch(function (e) { message('m-pm', erreurCamera(e), true); $('b-go').hidden = true; });
+  } else {
+    attentePhotomaton();
+    chargerReglages();
+  }
+}
+// Photomaton posé au repos : pas de caméra, un gros bouton par mode accepté
+function attentePhotomaton() {
+  arreterCamera();
+  etat.occupe = false;
+  $('b-go').hidden = true; $('info-pm').textContent = ''; $('chiffre-pm').hidden = true; $('travail-pm').hidden = true; $('etape-pm').hidden = true;
+  $('quarts-pm').hidden = true; $('scan-pm').hidden = true; $('cadre-pm').hidden = true;
+  $('attente-pm').hidden = false;
+  dessinerBoutonsModes();
+}
+function dessinerBoutonsModes() {
+  var z = $('boutons-modes'); z.innerHTML = '';
+  $('t-attente-pm').textContent = etat.modes.length > 1 ? 'Choisis ton mode' : 'Prêts pour la photo ?';
+  etat.modes.forEach(function (id) {
+    var m = infosMode(id), b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('data-mode', id);
+    b.innerHTML = '<span class="ico">' + m.ico + '</span><span>' + (etat.modes.length > 1 ? m.nom : 'C\'est parti !') + '</span><small>' + m.texte + '</small>';
+    b.addEventListener('click', function () { choisirModePhotomaton(id); });
+    z.appendChild(b);
+  });
+}
+function choisirModePhotomaton(id) {
+  if (etat.occupe) return;
+  etat.occupe = true; etat.format = id;
+  $('attente-pm').hidden = true; message('m-pm', '');
+  preparerQuarts($('quarts-pm')); preparerScan($('scan-pm'));
+  var video = $('video-pm');
+  demarrerCamera(video, pm.face).then(function () {
+    placerCadre(video, $('cadre-pm'));
+    lancerSeance();
+  }).catch(function (e) { message('m-pm', erreurCamera(e), true); attentePhotomaton(); });
 }
 function chargerReglages() {
-  return appelS('session', etat.code).then(function (j) { pm.reglages = j.reglages; })
-    .catch(function (e) { if (e.statut === 404) sessionFinie(etat.code); });
+  return appelS('session', etat.code).then(function (j) {
+    pm.reglages = j.reglages;
+    var avant = etat.modes.join(',');
+    noterModes(j.modes);
+    if (!pm.tel && !$('attente-pm').hidden && avant !== etat.modes.join(',')) dessinerBoutonsModes();
+  }).catch(function (e) { if (e.statut === 404) sessionFinie(etat.code); });
 }
 $('b-camera-pm').addEventListener('click', function () {
   pm.face = pm.face === 'user' ? 'environment' : 'user';
@@ -1120,6 +1217,10 @@ $('b-quitter-pm').addEventListener('click', function () {
 $('b-go').addEventListener('click', function () {
   if (etat.occupe) return;
   if (pm.tel && !bonneOrientation()) return;
+  lancerSeance();
+});
+// Une séance de prise : comptes à rebours, photos (ou scan), montage, puis résultat
+function lancerSeance() {
   etat.occupe = true;
   var vueDepart = etat.vue, code = etat.code, video = $('video-pm');
   var duree = pm.tel ? TEL_COMPTE : (pm.reglages.compte || DEFAUT.compte);
@@ -1165,9 +1266,11 @@ $('b-go').addEventListener('click', function () {
     if (e && e.message === 'quitté') return;
     etat.occupe = false;
     message('m-pm', 'Problème : ' + (e && e.message), true);
-    $('b-go').hidden = false; $('travail-pm').hidden = true; preparerQuarts($('quarts-pm')); preparerScan($('scan-pm'));
+    $('travail-pm').hidden = true;
+    if (pm.tel) { $('b-go').hidden = false; preparerQuarts($('quarts-pm')); preparerScan($('scan-pm')); }
+    else attentePhotomaton();
   });
-});
+}
 
 // Résultat sur le photomaton posé : montage + QR, retour automatique
 function afficherResultat(code, m) {
@@ -1208,7 +1311,31 @@ function afficherResultat(code, m) {
 }
 
 // ---------------------------------------------------------------- Téléphone
-function vueTelephone() { montrer('tel'); }
+function vueTelephone() {
+  var m = memoire().modeTel;
+  if (etat.modes.indexOf(m) >= 0) etat.format = m;
+  montrer('tel');
+  $('bloc-modes-tel').hidden = etat.modes.length < 2;
+  var z = $('modes-tel'); z.innerHTML = '';
+  etat.modes.forEach(function (id) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = infosMode(id).ico + ' ' + infosMode(id).nom;
+    b.setAttribute('data-mode', id);
+    b.addEventListener('click', function () { etat.format = id; memoriser(function (x) { x.modeTel = id; }); majTel(); });
+    z.appendChild(b);
+  });
+  majTel();
+}
+// Textes de la page téléphone selon le mode choisi
+function majTel() {
+  document.querySelectorAll('#modes-tel button').forEach(function (b) { b.classList.toggle('choisi', b.getAttribute('data-mode') === etat.format); });
+  var m = formatActuel();
+  $('t-mode-tel').textContent = infosMode(m).nom + ' : ' + infosMode(m).texte + '.';
+  $('t-manuel').textContent = m === 'scanner' ? 'J\'appuie et la ligne descend pendant ' + TEL_SCAN + ' secondes'
+    : 'J\'appuie moi-même pour chacun' + (m === 'cadavre' ? ' des 4 morceaux' : 'e des 3 photos');
+  $('t-pose').textContent = m === 'scanner' ? 'Compte à rebours de ' + TEL_COMPTE + ' secondes, puis la ligne descend'
+    : nbPhotos() + ' comptes à rebours de ' + TEL_COMPTE + ' secondes, comme un photomaton';
+  $('t-sens-tel').textContent = vertical() ? 'Les photos se prennent téléphone tenu à la verticale.' : 'Les photos se prennent téléphone tourné à l\'horizontale.';
+}
 function bonneOrientation() {
   var portrait = matchMedia('(orientation: portrait)').matches;
   return vertical() ? portrait : !portrait;

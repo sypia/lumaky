@@ -7,6 +7,7 @@ SORTIE = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
 import os; sys.path.insert(0, os.path.dirname(__file__)); import outils
 code, admin = outils.creer()
 codeh, _ = outils.creer('horizontal')
+codem, _ = outils.creer('vertical,horizontal,cadavre,scanner')
 pid = outils.envoyer(code, outils.jpeg_blanc())
 
 MESURE = """([W, H]) => {
@@ -27,12 +28,13 @@ MESURE = """([W, H]) => {
 VUES_PORTRAIT = [('accueil', ''), ('session', f'#s={code}'), ('telephone', f'#s={code}&r=telephone'),
   ('reglages', f'#s={code}&r=reglages'), ('photo', f'#p={code}.{pid}'), ('diaporama', f'#s={code}&r=diaporama')]
 VUES_PORTRAIT_H = [('manuel', 'manuel'), ('pose', 'pose')]
+VUES_PORTRAIT_M = [('telephone (4 modes)', f'#s={codem}&r=telephone'), ('session (4 modes)', f'#s={codem}'), ('photomaton (4 modes)', f'#s={codem}&r=photomaton')]
 VUES_PAYSAGE = [('manuel', 'manuel'), ('pose', 'pose'), ('diaporama', f'#s={code}&r=diaporama'), ('photo', f'#p={code}.{pid}')]
 total = 0; problemes = []
 with sync_playwright() as pw:
     nav = pw.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     for (l, h) in [(390, 844), (360, 740), (320, 568), (430, 932)]:
-        for orient, vues, cs in [('portrait', VUES_PORTRAIT, code), ('paysage', VUES_PAYSAGE, code), ('portrait', VUES_PORTRAIT_H, codeh)]:
+        for orient, vues, cs in [('portrait', VUES_PORTRAIT, code), ('paysage', VUES_PAYSAGE, code), ('portrait', VUES_PORTRAIT_H, codeh), ('portrait', VUES_PORTRAIT_M, codem), ('paysage', VUES_PORTRAIT_M, codem)]:
             vp = {'width': l, 'height': h} if orient == 'portrait' else {'width': h, 'height': l}
             ctx = nav.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
             ctx.add_init_script(f"localStorage.setItem('lumaky.api.v1','{API}');localStorage.setItem('lumaky.v1', JSON.stringify({{admins: {{'{code}': '{admin}'}}, nouvelle: '{code}'}}))")

@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     p.goto(SITE)
     p.wait_for_selector('#v-accueil:not([hidden])')
     p.screenshot(path=f'{SORTIE}/01-accueil.png')
-    p.click('#b-creer-v')
+    p.click('#b-creer')
     p.wait_for_selector('#v-session:not([hidden])')
     code = p.inner_text('#t-code').strip()
     admin = p.inner_text('#t-admin').strip()
@@ -53,10 +53,11 @@ with sync_playwright() as pw:
     # 2. Photomaton posé
     p.click('[data-role=photomaton]')
     p.wait_for_selector('#v-photomaton:not([hidden])')
-    p.wait_for_function("document.getElementById('video-pm').videoWidth > 0", timeout=10000)
-    time.sleep(0.5)
+    p.wait_for_selector('#attente-pm:not([hidden])')
+    ok(p.evaluate("!document.getElementById('video-pm').srcObject"), 'au repos : pas de caméra allumée')
+    ok(p.evaluate("document.querySelectorAll('#boutons-modes button').length") == 1 and "C'est parti" in p.inner_text('#boutons-modes'), 'un seul mode : un seul gros bouton « C\'est parti ! »')
     p.screenshot(path=f'{SORTIE}/03-photomaton.png')
-    p.click('#b-go')
+    p.click('#boutons-modes button')
     p.wait_for_selector('#chiffre-pm:not([hidden])', timeout=5000)
     p.screenshot(path=f'{SORTIE}/04-compte.png')
     p.wait_for_selector('#v-resultat:not([hidden])', timeout=20000)
@@ -83,8 +84,8 @@ with sync_playwright() as pw:
         ok(True, 'mauvais code : déchiffrement refusé')
     outils._cache.pop('ZZZZZZ', None)
     # retour automatique après 8 s
-    p.wait_for_selector('#v-photomaton:not([hidden])', timeout=15000)
-    ok(True, 'retour automatique au photomaton')
+    p.wait_for_selector('#attente-pm:not([hidden])', timeout=15000)
+    ok(p.evaluate("!document.getElementById('video-pm').srcObject"), 'retour automatique à l\'écran d\'attente, caméra éteinte')
 
     # 3. Page ouverte par le QR code (téléphone, portrait)
     pid = liste['photos'][0]['id']
@@ -152,7 +153,7 @@ with sync_playwright() as pw:
     e2 = d.evaluate('window.__diapo()')
     ok(e2['id'] != e1['id'], 'diaporama : passe à la suivante (3 s)')
     # nouvelle photo : apparaît tout de suite
-    p.click('#b-go')
+    p.click('#boutons-modes button')
     p.wait_for_selector('#v-resultat:not([hidden])', timeout=20000)
     p.wait_for_selector('#qr-resultat svg', timeout=10000)
     nouvel = api('liste', code)['photos'][-1]['id']

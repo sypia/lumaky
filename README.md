@@ -2,7 +2,7 @@
 
 Photomaton à partager : 3 photos montées dans une image, récupérables par QR code et affichées en direct dans un diaporama.
 
-Deux formats, choisis à la création de la session :
+Quatre modes. À la création de la session, on coche ceux que les invités pourront choisir (modifiable ensuite dans les réglages) :
 - vertical : 1080 × 1920, 3 photos 16:9 empilées ;
 - horizontal : 1920 × 1080, 3 photos verticales (584 × 880, environ 2:3) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
 - cadavre exquis : 1080 × 1920, 4 morceaux empilés sans séparation dans une zone de 960 × 1670. Chaque morceau garde la même hauteur de l'image de la caméra (tête, buste, jambes, pieds) ; pendant la prise, les morceaux déjà pris restent figés à l'écran.
@@ -41,6 +41,9 @@ Fichier stocké : `LMK1` + 12 octets d'IV + données AES-GCM (`.bin`). Par FTP, 
 
 ## Fonctionnement
 
+- Photomaton posé : au repos, pas de caméra ; un gros bouton par mode accepté (ou un seul « C'est parti ! »). La caméra s'allume au choix du mode, et s'éteint au retour à l'attente.
+- Téléphone : l'invité choisit le mode parmi ceux acceptés, puis « Je déclenche » ou « Je pose le téléphone ».
+
 - Une session et toutes ses photos sont effacées automatiquement 48 h après sa création (`DUREE_VIE` dans `api.php`, réglable plus tard dans la version pro). Le serveur fait le ménage au fil des requêtes, au plus toutes les 10 minutes : pas besoin de tâche planifiée.
 
 - Une session a un code de 6 caractères (QR code `#s=CODE`) et un code admin de 8 caractères, gardé sur l'appareil qui l'a créée.
@@ -56,6 +59,7 @@ python3 tests/test_parcours.py /tmp
 python3 tests/test_horizontal.py /tmp
 python3 tests/test_cadavre.py /tmp
 python3 tests/test_scanner.py /tmp
+python3 tests/test_modes.py /tmp
 python3 tests/test_expiration.py
 python3 tests/test_debordements.py /tmp   # rien ne sort de l'écran sur téléphone
 ```

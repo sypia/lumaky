@@ -20,9 +20,9 @@ def api(action, code, **form):
     data = urllib.parse.urlencode(form).encode() if form else None
     return json.load(urllib.request.urlopen(url, data))
 
-def creer(format='vertical'):
+def creer(modes='vertical'):
     code = ''.join(random.choice(ALPHABET) for _ in range(6))
-    r = api('creer', code, format=format)
+    r = api('creer', code, modes=modes)
     return code, r['admin']
 
 def chiffrer(code, donnees):
@@ -40,6 +40,13 @@ def envoyer(code, jpeg, l=1080, h=1920):
              'Content-Type: application/octet-stream\r\n\r\n').encode() + chiffrer(code, jpeg) + f'\r\n--{bd}--\r\n'.encode()
     req = urllib.request.Request(f'{API}?a=envoyer&s={sid(code)}', corps, {'Content-Type': 'multipart/form-data; boundary=' + bd})
     return json.load(urllib.request.urlopen(req))['id']
+
+def creer_par_le_site(p, modes):
+    """Crée une session depuis l'accueil en cochant les modes voulus ; renvoie (code, admin)."""
+    p.goto(SITE); p.wait_for_selector('#modes-creation input')
+    p.evaluate("(m) => document.querySelectorAll('#modes-creation input').forEach(i => i.checked = m.includes(i.value))", modes)
+    p.click('#b-creer'); p.wait_for_selector('#v-session:not([hidden])')
+    return p.inner_text('#t-code').strip(), p.inner_text('#t-admin').strip()
 
 def jpeg_blanc(l=1080, h=1920):
     from PIL import Image
