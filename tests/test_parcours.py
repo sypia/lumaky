@@ -184,7 +184,7 @@ with sync_playwright() as pw:
     g.goto(f'{SITE}#s={code}')
     g.wait_for_selector('#v-session:not([hidden])')
     ok(not g.is_visible('#b-reglages') and g.is_visible('#b-reglages-admin'), 'invité : réglages cachés, accès par code admin')
-    ok(g.get_attribute('#roles .btn:first-child', 'data-role') == 'telephone', 'téléphone : « Mon téléphone » en premier')
+    ok(g.evaluate("[...document.querySelectorAll('#roles button')].filter(b => !b.hidden).map(b => b.dataset.role).join(',')") == 'photomaton,telephone,diaporama' and 'principal' in g.get_attribute('[data-role=telephone]', 'class'), 'téléphone : « Mon téléphone » entre Photomaton et Diaporama, mis en avant')
     g.screenshot(path=f'{SORTIE}/11-invite.png')
     g.goto(f'{SITE}#s={code}&r=reglages'); time.sleep(0.3)
     ok(g.is_visible('#v-session'), 'invité : lien direct vers réglages refusé')

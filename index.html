@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.19">
+<meta name="lumaky-version" content="1.20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -11,6 +11,11 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <title>Lumaky</title>
+<meta name="description" content="Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lumaky">
+<meta property="og:title" content="Ma photo Lumaky">
+<meta property="og:description" content="Regarde ma photo, et viens faire les tiennes !">
 <style>
   :root {
     --fond: #111111;
@@ -67,6 +72,22 @@
     .bloc-qr { flex-direction: column; text-align: center; gap: 12px; }
     .bloc-qr .qr { width: 180px; }
     .code-grand { font-size: 38px; }
+  }
+  /* « Que fait cet appareil ? » : cartes côte à côte, icônes au trait */
+  .cartes-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .cartes-roles button { background: var(--surface); border: 1px solid var(--trait); border-radius: 18px; color: var(--texte);
+    padding: 20px 18px; text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: flex-start; }
+  .cartes-roles button:hover { border-color: #555; }
+  .cartes-roles button.principal { border-color: var(--accent); }
+  .cartes-roles svg { width: 36px; height: 36px; margin-bottom: 14px; color: var(--accent); stroke: currentColor; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .cartes-roles b { display: block; font-size: 19px; margin-bottom: 6px; }
+  .cartes-roles small { color: var(--doux); font-size: 14px; line-height: 1.35; }
+  .cartes-roles small { display: block; }
+  @media (max-width: 520px) {
+    .cartes-roles { grid-template-columns: 1fr; }
+    .cartes-roles button { flex-direction: row; align-items: center; gap: 16px; padding: 16px; }
+    .cartes-roles svg { margin-bottom: 0; flex: none; }
   }
   .roles .btn { justify-content: flex-start; min-height: 72px; text-align: left; }
   .roles .btn small { display: block; font-weight: 400; color: var(--doux); font-size: 14px; }
@@ -222,7 +243,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.19" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.20" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -266,10 +287,10 @@
       <div class="doux petit">Garde-le pour toi : les invités n'en ont pas besoin.</div>
     </div>
     <h2>Que fait cet appareil ?</h2>
-    <div class="roles" id="roles">
-      <button class="btn" data-role="photomaton"><span class="ico">📷</span><span>Photomaton<small>Appareil posé (iPad…), 3 photos avec compte à rebours</small></span></button>
-      <button class="btn" data-role="telephone"><span class="ico">📱</span><span>Mon téléphone<small>Je prends mes 3 photos moi-même</small></span></button>
-      <button class="btn" data-role="diaporama"><span class="ico">🖼️</span><span>Diaporama<small>Écran, TV : toutes les photos en boucle</small></span></button>
+    <div class="cartes-roles" id="roles">
+      <button type="button" data-role="photomaton"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg><span><b>Photomaton</b><small>Appareil posé (iPad…), avec comptes à rebours</small></span></button>
+      <button type="button" data-role="telephone"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><span><b>Mon téléphone</b><small>Je prends mes photos moi-même</small></span></button>
+      <button type="button" data-role="diaporama"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20h8M12 16.5V20"/><path d="M10 8.2v4.6l4-2.3z"/></svg><span><b>Diaporama</b><small>Écran, TV : toutes les photos en boucle</small></span></button>
     </div>
     <div style="margin-top:20px">
       <button class="btn" id="b-reglages" hidden>⚙️ Réglages de la session</button>
@@ -355,7 +376,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.19" alt="Lumaky">
+      <img src="logo.png?v=1.20" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -444,13 +465,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.19" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.20" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.19" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.20" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -461,7 +482,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.19"></script>
+<script src="lib/qrcode.js?v=1.20"></script>
 <script>
 (function () {
 'use strict';
@@ -473,6 +494,7 @@ try { var apiTest = localStorage.getItem('lumaky.api.v1'); if (apiTest) API = ap
 
 var DEFAUT = { compte: 5, resultat: 30, diapo: 10, scan: 10 };
 var TEL_SCAN = 10;               // durée de la descente du scanner sur téléphone (non réglable)
+var PREPARATION = 3;             // secondes entre l'allumage de la caméra et le 1er compte à rebours (photomaton posé)
 var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode posé (non réglable)
 var MONTAGE = { marge: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 // Deux formats, choisis à la création de la session
@@ -517,7 +539,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.19';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.20';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -771,11 +793,10 @@ function vueSession() {
   $('b-reglages-admin').hidden = !!admin;
   // Sur un téléphone, « Mon téléphone » passe en premier
   var roles = $('roles'), tel = roles.querySelector('[data-role=telephone]');
-  roles.querySelectorAll('.btn').forEach(function (b) { b.classList.remove('principal'); });
-  // « Mon téléphone » n'apparaît que sur un téléphone (pas sur ordinateur ni sur tablette)
+  roles.querySelectorAll('button').forEach(function (b) { b.classList.remove('principal'); });
+  // « Mon téléphone » n'apparaît que sur un téléphone (pas sur ordinateur ni sur tablette), où il est mis en avant
   tel.hidden = !estTelephone();
-  if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
-  else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
+  (estTelephone() ? tel : roles.querySelector('[data-role=photomaton]')).classList.add('principal');
   $('t-format').textContent = '';
   $('t-expire').textContent = '';
   appelS('session', code).then(function (j) {
@@ -1203,7 +1224,12 @@ function choisirModePhotomaton(id) {
   var video = $('video-pm');
   demarrerCamera(video, pm.face).then(function () {
     placerCadre(video, $('cadre-pm'));
-    lancerSeance();
+    // Quelques secondes pour que la caméra règle la netteté et l'exposition, et que les invités se placent
+    $('etape-pm').hidden = false; $('etape-pm').textContent = 'Placez-vous dans le cadre';
+    return attendre(PREPARATION * 1000).then(function () {
+      if (etat.vue !== 'photomaton') return;
+      lancerSeance();
+    });
   }).catch(function (e) { message('m-pm', erreurCamera(e), true); attentePhotomaton(); });
 }
 function chargerReglages() {

@@ -28,6 +28,12 @@ with sync_playwright() as pw:
     ok(i.evaluate("[...document.querySelectorAll('#boutons-modes button')].map(b => b.dataset.mode).join(',')") == 'vertical,horizontal,scanner', 'attente : un gros bouton par mode')
     ok(i.evaluate("!document.getElementById('video-pm').srcObject"), 'attente : caméra éteinte')
     i.screenshot(path=f'{SORTIE}/m-02-attente.png')
+    i.click('#boutons-modes [data-mode=vertical]'); time.sleep(1.2)
+    ok(i.inner_text('#etape-pm') == 'Placez-vous dans le cadre' and i.is_hidden('#chiffre-pm'), 'préparation avant le 1er compte à rebours')
+    i.wait_for_selector('#chiffre-pm:not([hidden])', timeout=5000)
+    ok(True, 'compte à rebours après la préparation')
+    i.wait_for_selector('#qr-resultat svg', timeout=25000); i.click('#b-fini'); i.wait_for_selector('#attente-pm:not([hidden])', timeout=10000)
+    outils_avant = len(outils.api('liste', code)['photos'])
     tailles = []
     for mode, taille in [('horizontal', (1920, 1080)), ('scanner', (1080, 1920)), ('vertical', (1080, 1920))]:
         i.click(f'#boutons-modes [data-mode={mode}]')
@@ -59,11 +65,11 @@ with sync_playwright() as pw:
     t.click('#b-mode-manuel'); t.wait_for_function("document.getElementById('video-man').videoWidth > 0"); time.sleep(0.3)
     for k in range(4): t.click('#b-declencher'); time.sleep(0.25)
     t.wait_for_function("location.hash.indexOf('#p=') === 0", timeout=15000)
-    ok(len(outils.api('liste', code)['photos']) == 4, 'téléphone : montage cadavre exquis envoyé')
+    ok(len(outils.api('liste', code)['photos']) == 5, 'téléphone : montage cadavre exquis envoyé')
     # Diaporama : mélange vertical et horizontal
     d = page(viewport={'width': 1920, 'height': 1080})
     d.goto(f'{outils.SITE}#s={code}&r=diaporama'); d.wait_for_selector('#diapo-coin:not([hidden])', timeout=10000)
-    ok(d.evaluate('window.__diapo().photos') == 4, 'diaporama : les 4 montages, tous modes confondus')
+    ok(d.evaluate('window.__diapo().photos') == 5, 'diaporama : les 5 montages, tous modes confondus')
     # Ancienne session (un seul « format ») encore lisible
     vieux, _ = outils.creer(); f = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'lumaky-php/data/sessions', outils.sid(vieux), 'session.json')
     dd = json.load(open(f)); dd.pop('modes'); dd['format'] = 'horizontal'; json.dump(dd, open(f, 'w'))
