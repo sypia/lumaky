@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.16">
+<meta name="lumaky-version" content="1.17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -210,6 +210,10 @@
   .visionneuse img { max-width: 100%; max-height: calc(100% - 140px); object-fit: contain; border-radius: 6px; background: #222; }
   .visionneuse .groupe { width: min(420px, 100%); }
   .btn.danger { background: var(--erreur); color: #111; border-color: var(--erreur); }
+  #m-creer:empty { display: none; }
+  .garanties { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; line-height: 1.4; }
+  .garanties li { display: flex; gap: 10px; }
+  .garanties span { flex: none; }
   .pied { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
 </style>
 </head>
@@ -218,7 +222,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.16" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.17" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -228,6 +232,10 @@
     <div class="choix-modes" id="modes-creation"></div>
     <button class="btn principal" id="b-creer" style="margin-top:12px">Créer la session</button>
     <div class="message" id="m-creer"></div>
+    <ul class="garanties doux petit">
+      <li><span>🕑</span> La session et toutes ses photos sont effacées automatiquement 48 heures après sa création.</li>
+      <li><span>🔒</span> Les photos sont chiffrées sur l'appareil avant l'envoi : sur le serveur, elles sont illisibles sans le code de la session.</li>
+    </ul>
     <h2>Rejoindre une session</h2>
     <input type="text" class="code" id="i-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
     <button class="btn" id="b-rejoindre" style="margin-top:12px">Rejoindre</button>
@@ -347,7 +355,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.16" alt="Lumaky">
+      <img src="logo.png?v=1.17" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -434,13 +442,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.16" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.17" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.16" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.17" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -451,7 +459,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.16"></script>
+<script src="lib/qrcode.js?v=1.17"></script>
 <script>
 (function () {
 'use strict';
@@ -507,7 +515,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.16';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.17';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
