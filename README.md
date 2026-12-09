@@ -6,6 +6,7 @@ Deux formats, choisis à la création de la session :
 - vertical : 1080 × 1920, 3 photos 16:9 empilées ;
 - horizontal : 1920 × 1080, 3 photos verticales (584 × 880, environ 2:3) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
 - cadavre exquis : 1080 × 1920, 4 morceaux empilés sans séparation dans une zone de 960 × 1670. Chaque morceau garde la même hauteur de l'image de la caméra (tête, buste, jambes, pieds) ; pendant la prise, les morceaux déjà pris restent figés à l'écran.
+- scanner : 1080 × 1920, une ligne descend sur la zone de 960 × 1670 et fige l'image ligne par ligne (effet « slit-scan »). Durée de la descente réglable (10 s par défaut, de 3 à 60 s) pour les photomatons posés ; 10 s fixes sur téléphone, où la ligne part dès qu'on appuie.
 
 Marges de 60 px, bande blanche en bas avec le logo, façon Polaroid (environ 190 px en vertical, 140 px en horizontal).
 
@@ -54,6 +55,7 @@ tests/serveurs.sh                 # site sur :8098, copie du PHP sur :8099
 python3 tests/test_parcours.py /tmp
 python3 tests/test_horizontal.py /tmp
 python3 tests/test_cadavre.py /tmp
+python3 tests/test_scanner.py /tmp
 python3 tests/test_expiration.py
 python3 tests/test_debordements.py /tmp   # rien ne sort de l'écran sur téléphone
 ```

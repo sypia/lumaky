@@ -28,11 +28,13 @@ const REGLAGES_DEFAUT = [
   'compte' => 5,     // secondes par compte à rebours (photomatons fixes)
   'resultat' => 30,  // secondes d'affichage du résultat
   'diapo' => 10,     // secondes par montage dans le diaporama
+  'scan' => 10,      // secondes de descente de la ligne (mode scanner)
 ];
 const REGLAGES_BORNES = [
   'compte' => [1, 30],
   'resultat' => [5, 600],
   'diapo' => [2, 120],
+  'scan' => [3, 60],
 ];
 
 $origine = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -173,8 +175,8 @@ switch ($action) {
       'expire' => time() + DUREE_VIE,
       'reglages' => REGLAGES_DEFAUT,
       // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
-      // cadavre : cadavre exquis, 4 bandes empilées sans séparation (1080 × 1920)
-      'format' => in_array($_POST['format'] ?? '', ['horizontal', 'cadavre'], true) ? $_POST['format'] : 'vertical',
+      // cadavre : cadavre exquis, 4 bandes empilées sans séparation (1080 × 1920) ; scanner : ligne qui descend (1080 × 1920)
+      'format' => in_array($_POST['format'] ?? '', ['horizontal', 'cadavre', 'scanner'], true) ? $_POST['format'] : 'vertical',
     ];
     ecrire_json(dossier_session($s) . '/session.json', $session);
     ecrire_json(dossier_session($s) . '/photos.json', []);
@@ -185,7 +187,7 @@ switch ($action) {
     $s = param_session();
     $d = lire_session($s);
     repondre([
-      'reglages' => $d['reglages'],
+      'reglages' => $d['reglages'] + REGLAGES_DEFAUT,
       'format' => $d['format'] ?? 'vertical',
       'expire' => expiration($d),
       'photos' => count(lister_photos($s)),
@@ -207,7 +209,7 @@ switch ($action) {
     if (!admin_ok($d, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
     $entree = json_decode($_POST['reglages'] ?? '{}', true);
     if (!is_array($entree)) { erreur('réglages illisibles'); }
-    $d['reglages'] = nettoyer_reglages($entree, $d['reglages']);
+    $d['reglages'] = nettoyer_reglages($entree, $d['reglages'] + REGLAGES_DEFAUT);
     ecrire_json(dossier_session($s) . '/session.json', $d);
     repondre(['reglages' => $d['reglages']]);
   }
@@ -265,7 +267,7 @@ switch ($action) {
   case 'liste': {
     $s = param_session();
     $d = lire_session($s);
-    repondre(['reglages' => $d['reglages'], 'format' => $d['format'] ?? 'vertical', 'expire' => expiration($d), 'photos' => lister_photos($s)]);
+    repondre(['reglages' => $d['reglages'] + REGLAGES_DEFAUT, 'format' => $d['format'] ?? 'vertical', 'expire' => expiration($d), 'photos' => lister_photos($s)]);
   }
 
   case 'image': {
