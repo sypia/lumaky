@@ -11,7 +11,7 @@ LIGNE = "parseFloat(document.querySelector('#%s .ligne').style.top)"
 with sync_playwright() as pw:
     nav = pw.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     def page(**o):
-        c = nav.new_context(**o); c.add_init_script(f"localStorage.setItem('lumaky.api.v1','{outils.API}')"); c.grant_permissions(['camera'])
+        c = nav.new_context(**o); c.add_init_script(f"localStorage.setItem('lumaky.api.v1','{outils.API}');localStorage.setItem('lumaky.validation.v1','1')"); c.grant_permissions(['camera'])
         p = c.new_page(); p.on('pageerror', lambda e: err.append(str(e))); return p
     p = page(viewport={'width': 1280, 'height': 800})
     code, admin = outils.creer_par_le_site(p, ['scanner'])

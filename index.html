@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.22">
+<meta name="lumaky-version" content="1.23">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -214,7 +214,7 @@
   .diapo.souris .commandes-diapo { opacity: 1; pointer-events: auto; }
 
   /* Page photo */
-  .photo-page img.montage { display: block; width: 100%; max-width: 420px; margin: 16px auto; border-radius: 10px; background: #222; }
+  .photo-page img.montage { display: block; width: auto; max-width: min(100%, 420px); max-height: 68vh; margin: 16px auto; border-radius: 10px; background: #222; }
   .photo-page img.montage.paysage { max-width: 100%; }
 
   .attente { display: inline-block; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent;
@@ -242,6 +242,12 @@
   .garanties { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; line-height: 1.4; }
   .garanties li { display: flex; gap: 10px; }
   .garanties span { flex: none; }
+  /* Bouton « Envoyer » qui se remplit : envoi automatique quand la barre arrive au bout */
+  .btn-envoyer { position: relative; overflow: hidden; }
+  .btn-envoyer .remplissage { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(0,0,0,.2); }
+  .btn-envoyer .texte { position: relative; }
+  .titre-validation { font-size: 26px !important; font-weight: 800; margin: 0 0 18px !important; }
+  #validation-photo { margin-top: 4px; }
   .pied { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
 </style>
 </head>
@@ -250,7 +256,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.22" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.23" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -385,7 +391,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.22" alt="Lumaky">
+      <img src="logo.png?v=1.23" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -399,10 +405,17 @@
   <div class="resultat">
     <img class="montage" id="img-resultat" alt="Votre montage">
     <div class="cote">
-      <div class="qr" id="qr-resultat"></div>
-      <p id="t-resultat">Scanne pour récupérer ta photo</p>
-      <button class="btn" id="b-fini">Terminer</button>
-      <p class="compte-retour" id="t-retour"></p>
+      <div id="validation-pm">
+        <p class="titre-validation">Ta photo te plaît ?</p>
+        <button class="btn principal btn-envoyer" id="b-envoyer-pm"><span class="remplissage"></span><span class="texte">Envoyer</span></button>
+        <button class="btn" id="b-recommencer-pm">Recommencer</button>
+      </div>
+      <div id="envoi-pm" hidden>
+        <div class="qr" id="qr-resultat"></div>
+        <p id="t-resultat">Scanne pour récupérer ta photo</p>
+        <button class="btn" id="b-fini">Terminer</button>
+        <p class="compte-retour" id="t-retour"></p>
+      </div>
     </div>
   </div>
 </section>
@@ -453,8 +466,13 @@
   <div class="page photo-page">
     <h1 style="font-size:30px">Ta photo Lumaky</h1>
     <img class="montage" id="img-photo" alt="Montage">
+    <div id="validation-photo" hidden>
+      <button class="btn principal btn-envoyer" id="b-envoyer-photo"><span class="remplissage"></span><span class="texte">Envoyer sur l'écran</span></button>
+      <button class="btn" id="b-recommencer-photo">Recommencer</button>
+    </div>
     <div class="message" id="m-photo"></div>
     <p class="doux petit" id="t-expire-photo"></p>
+    <div id="apres-envoi">
     <button class="btn principal" id="b-enregistrer-photo">Enregistrer la photo</button>
     <a class="btn" id="a-ouvrir-photo" target="_blank" rel="noopener" hidden>Ouvrir l'image</a>
     <button class="btn" id="b-partager-photo" disabled>Partager le lien</button>
@@ -465,6 +483,7 @@
       <button class="btn" id="b-a-ton-tour">Rejoindre la session et faire mes photos</button>
     </div>
     <button class="btn" id="b-recommencer" hidden style="margin-top:12px">Refaire 3 photos</button>
+    </div>
   </div>
 </section>
 
@@ -474,13 +493,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.22" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.23" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.22" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.23" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -491,7 +510,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.22"></script>
+<script src="lib/qrcode.js?v=1.23"></script>
 <script>
 (function () {
 'use strict';
@@ -528,6 +547,8 @@ function logoPour(couleur) {
   });
 }
 var TEL_SCAN = 10;               // durée de la descente du scanner sur téléphone (non réglable)
+var VALIDATION = 10;             // secondes avant l'envoi automatique du montage, si personne ne choisit
+try { var v = +localStorage.getItem('lumaky.validation.v1'); if (v > 0) VALIDATION = v; } catch (e) {}
 var PREPARATION = 3;             // secondes entre l'allumage de la caméra et le 1er compte à rebours (photomaton posé)
 var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode posé (non réglable)
 var MONTAGE = { marge: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
@@ -574,7 +595,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.22';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.23';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -1371,6 +1392,7 @@ function afficherResultat(code, m) {
   sorties.push(function () { URL.revokeObjectURL(url); });
   $('qr-resultat').innerHTML = '<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:#111"><span class="attente"></span></div>';
   $('t-resultat').textContent = 'Envoi de ta photo…';
+  $('validation-pm').hidden = false; $('envoi-pm').hidden = true;
   var fini = false, restant = pm.reglages.resultat || DEFAUT.resultat, minuterie = null;
   function retour() { if (fini) return; fini = true; aller('#s=' + code + '&r=photomaton'); }
   function decompte() {
@@ -1395,7 +1417,25 @@ function afficherResultat(code, m) {
     });
   }
   $('t-retour').textContent = '';
-  tenter();
+  // D'abord valider : « Envoyer » (ou rien, et ça part tout seul) ou « Recommencer »
+  var arreter = barreValidation($('b-envoyer-pm'), VALIDATION, function () {
+    if (fini) return;
+    $('validation-pm').hidden = true; $('envoi-pm').hidden = false;
+    tenter();
+  });
+  sorties.push(arreter);
+  $('b-recommencer-pm').onclick = function () { arreter(); retour(); };
+}
+
+// Barre qui remplit le bouton « Envoyer » (comme « Épisode suivant ») : au bout, l'action se déclenche toute seule.
+// Renvoie une fonction qui arrête la barre.
+function barreValidation(bouton, secondes, action) {
+  var r = bouton.querySelector('.remplissage'), fait = false;
+  r.style.transition = 'none'; r.style.width = '0%'; void r.offsetWidth;
+  r.style.transition = 'width ' + secondes + 's linear'; r.style.width = '100%';
+  var t = setTimeout(function () { if (!fait) { fait = true; action(); } }, secondes * 1000);
+  bouton.onclick = function () { if (!fait) { fait = true; clearTimeout(t); action(); } };
+  return function () { fait = true; clearTimeout(t); r.style.transition = 'none'; };
 }
 
 // ---------------------------------------------------------------- Téléphone
@@ -1428,8 +1468,8 @@ function bonneOrientation() {
   var portrait = matchMedia('(orientation: portrait)').matches;
   return vertical() ? portrait : !portrait;
 }
-$('b-mode-pose').addEventListener('click', function () { vuePhotomaton(true); });
-$('b-mode-manuel').addEventListener('click', function () { vueManuel(); });
+$('b-mode-pose').addEventListener('click', function () { etat.priseTel = 'pose'; vuePhotomaton(true); });
+$('b-mode-manuel').addEventListener('click', function () { etat.priseTel = 'manuel'; vueManuel(); });
 
 var man = { face: 'user', photos: [] };
 function vueManuel() {
@@ -1525,15 +1565,28 @@ function vuePhoto(code, id, m) {
   appelS('session', code).then(function (j) {
     if (j.expire && etat.vue === 'photo') $('t-expire-photo').textContent = 'Pense à l\'enregistrer : elle sera effacée le ' + dateEffacement(j.expire) + '.';
   }).catch(function () {});
+  $('validation-photo').hidden = !m; $('apres-envoi').hidden = !!m;
   if (m) {
     poserImage(m.blob);
+    var arreter = barreValidation($('b-envoyer-photo'), VALIDATION, function () {
+      $('validation-photo').hidden = true; $('apres-envoi').hidden = false;
+      envoyerTel();
+    });
+    sorties.push(arreter);
+    $('b-recommencer-photo').onclick = function () {
+      arreter();
+      if (etat.priseTel === 'pose') vuePhotomaton(true); else vueManuel();
+    };
+  }
+  function envoyerTel() {
     message('m-photo', 'Envoi vers l\'écran…');
     envoyer(code, m).then(function (j) {
       message('m-photo', 'Ta photo est sur l\'écran !');
       history.replaceState(null, '', '#p=' + code + '.' + j.id);
       if (etat.vue === 'photo') { partage.code = code; partage.id = j.id; $('b-partager-photo').disabled = false; }
     }).catch(function (e) { message('m-photo', 'L\'envoi vers l\'écran a échoué. ' + texteErreur(e), true); });
-  } else {
+  }
+  if (!m) {
     message('m-photo', 'Chargement…');
     chargerImage(code, id).then(function (b) {
       if (etat.vue !== 'photo') return;

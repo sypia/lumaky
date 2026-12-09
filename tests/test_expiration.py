@@ -33,7 +33,7 @@ ok(introuvable(d) and not existe(d), '… mais la session expirée reste inacces
 # 4. Affichage de la date sur le site
 with sync_playwright() as pw:
     nav = pw.chromium.launch(); p = nav.new_page()
-    p.add_init_script(f"localStorage.setItem('lumaky.api.v1','{outils.API}')")
+    p.add_init_script(f"localStorage.setItem('lumaky.api.v1','{outils.API}');localStorage.setItem('lumaky.validation.v1','1')")
     p.goto(f'{outils.SITE}#s={c}'); p.wait_for_function("document.getElementById('t-expire').textContent.length > 0")
     t = p.inner_text('#t-expire'); ok('Effacement automatique le' in t, f'date affichée sur la session ({t})')
     nav.close()

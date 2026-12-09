@@ -16,7 +16,7 @@ def taille_photo(code, pid):
 with sync_playwright() as pw:
     nav = pw.chromium.launch(args=ARGS)
     def ctx(**o):
-        c = nav.new_context(**o); c.add_init_script(f"localStorage.setItem('lumaky.api.v1','{API}')"); c.grant_permissions(['camera'])
+        c = nav.new_context(**o); c.add_init_script(f"localStorage.setItem('lumaky.api.v1','{API}');localStorage.setItem('lumaky.validation.v1','1')"); c.grant_permissions(['camera'])
         p = c.new_page(); p.on('pageerror', lambda e: err.append(str(e))); return p
     # Création au format horizontal (ordinateur)
     p = ctx(viewport={'width': 1280, 'height': 800})

@@ -10,7 +10,7 @@ SITE = 'http://127.0.0.1:8098/'
 API = 'http://127.0.0.1:8099/api.php'
 SORTIE = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
 ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
-INIT = "localStorage.setItem('lumaky.api.v1', '%s');" % API
+INIT = "localStorage.setItem('lumaky.api.v1', '%s');localStorage.setItem('lumaky.validation.v1','1');" % API
 erreurs = []
 resultats = []
 

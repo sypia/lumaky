@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         for orient, vues, cs in [('portrait', VUES_PORTRAIT, code), ('paysage', VUES_PAYSAGE, code), ('portrait', VUES_PORTRAIT_H, codeh), ('portrait', VUES_PORTRAIT_M, codem), ('paysage', VUES_PORTRAIT_M, codem)]:
             vp = {'width': l, 'height': h} if orient == 'portrait' else {'width': h, 'height': l}
             ctx = nav.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
-            ctx.add_init_script(f"localStorage.setItem('lumaky.api.v1','{API}');localStorage.setItem('lumaky.v1', JSON.stringify({{admins: {{'{code}': '{admin}'}}, nouvelle: '{code}'}}))")
+            ctx.add_init_script(f"localStorage.setItem('lumaky.api.v1','{API}');localStorage.setItem('lumaky.validation.v1','1');localStorage.setItem('lumaky.v1', JSON.stringify({{admins: {{'{code}': '{admin}'}}, nouvelle: '{code}'}}))")
             p = ctx.new_page()
             for nom, cible in vues:
                 if cible in ('manuel', 'pose'):
