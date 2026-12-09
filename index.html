@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.6">
+<meta name="lumaky-version" content="1.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -154,6 +154,14 @@
   .titre-logo img { width: 160px; height: auto; }
   .diapo .logo-coin { display: block; width: 70%; height: auto; margin: 0 auto .8vmin; }
   .diapo .vide .logo-vide { width: min(30vmin, 240px); height: auto; margin-bottom: 3vmin; }
+  .galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 16px; }
+  .galerie button { padding: 0; border: 0; background: #222; border-radius: 6px; overflow: hidden; aspect-ratio: 9 / 16; cursor: pointer; }
+  .galerie img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .visionneuse { position: fixed; inset: 0; background: rgba(0,0,0,.94); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); z-index: 60; }
+  .visionneuse img { max-width: 100%; max-height: calc(100% - 140px); object-fit: contain; border-radius: 6px; background: #222; }
+  .visionneuse .groupe { width: min(420px, 100%); }
+  .btn.danger { background: var(--erreur); color: #111; border-color: var(--erreur); }
   .pied { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
 </style>
 </head>
@@ -162,7 +170,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.6" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.7" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -236,6 +244,15 @@
     <p id="t-nb-photos" class="doux"></p>
     <button class="btn" id="b-zip">Télécharger toutes les photos (ZIP)</button>
     <div class="message" id="m-zip"></div>
+    <div class="galerie" id="galerie"></div>
+    <div class="visionneuse" id="visionneuse" hidden>
+      <img id="img-vision" alt="Montage">
+      <div class="groupe">
+        <button class="btn" id="b-vision-fermer">Fermer</button>
+        <button class="btn danger" id="b-vision-suppr">Supprimer</button>
+      </div>
+      <div class="message" id="m-vision"></div>
+    </div>
     <h2>Codes</h2>
     <div class="carte">
       <div class="doux petit">Code de la session</div>
@@ -341,13 +358,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.6" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.7" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.6" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.7" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -355,7 +372,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.6"></script>
+<script src="lib/qrcode.js?v=1.7"></script>
 <script>
 (function () {
 'use strict';
@@ -370,7 +387,7 @@ var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode p
 var MONTAGE = { l: 1080, h: 1920, marge: 60, haut: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.6';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.7';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -381,6 +398,9 @@ function baseSite() { return location.origin + location.pathname; }
 function lienSession(code) { return baseSite() + '#s=' + code; }
 function lienPhoto(code, id) { return baseSite() + '#p=' + code + '.' + id; }
 function urlImage(code, id, dl) { return API + '?a=image&code=' + code + '&id=' + id + (dl ? '&dl=1' : ''); }
+// Adresse distincte pour fetch() : évite de réutiliser une image gardée en cache sans l'en-tête CORS
+function urlImageFetch(code, id) { return API + '?a=image&code=' + code + '&id=' + id + '&f=1'; }
+function urlMini(code, id) { return API + '?a=image&code=' + code + '&id=' + id + '&mini=1'; }
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 
 function memoire() {
@@ -555,11 +575,45 @@ function vueReglages() {
   message('m-reglages', ''); message('m-zip', '');
   appel('liste', { query: '&code=' + code }).then(function (j) {
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
-    var n = j.photos.length;
-    $('t-nb-photos').textContent = n === 0 ? 'Aucune photo pour l\'instant.' : (n === 1 ? '1 montage dans la session.' : n + ' montages dans la session.');
-    $('b-zip').disabled = n === 0;
+    afficherGalerie(code, j.photos);
   }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
 }
+function compterPhotos(n) {
+  $('t-nb-photos').textContent = n === 0 ? 'Aucune photo pour l\'instant.' : (n === 1 ? '1 montage dans la session.' : n + ' montages dans la session.');
+  $('b-zip').disabled = n === 0;
+}
+// Galerie des réglages : toucher une photo pour la voir en grand et la supprimer
+function afficherGalerie(code, photos) {
+  var g = $('galerie'); g.innerHTML = '';
+  compterPhotos(photos.length);
+  photos.slice().reverse().forEach(function (ph) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-id', ph.id);
+    var i = document.createElement('img'); i.loading = 'lazy'; i.alt = ''; i.src = urlMini(code, ph.id);
+    b.appendChild(i); b.addEventListener('click', function () { ouvrirVision(code, ph.id); });
+    g.appendChild(b);
+  });
+}
+var vision = { id: null, confirme: false };
+function ouvrirVision(code, id) {
+  vision.id = id; vision.confirme = false;
+  $('img-vision').src = urlImage(code, id);
+  $('b-vision-suppr').textContent = 'Supprimer'; $('b-vision-suppr').disabled = false;
+  message('m-vision', '');
+  $('visionneuse').hidden = false;
+}
+function fermerVision() { $('visionneuse').hidden = true; $('img-vision').removeAttribute('src'); vision.id = null; }
+$('b-vision-fermer').addEventListener('click', fermerVision);
+$('b-vision-suppr').addEventListener('click', function () {
+  var code = etat.code, id = vision.id, b = this;
+  if (!id) return;
+  if (!vision.confirme) { vision.confirme = true; b.textContent = 'Confirmer la suppression'; message('m-vision', 'La photo disparaîtra aussi du diaporama et du QR code.'); return; }
+  b.disabled = true; message('m-vision', 'Suppression…');
+  appel('supprimer', { form: { code: code, admin: adminConnu(code), id: id } }).then(function (j) {
+    var el = $('galerie').querySelector('[data-id="' + id + '"]'); if (el) el.remove();
+    compterPhotos(j.n);
+    fermerVision();
+  }).catch(function (e) { b.disabled = false; message('m-vision', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
+});
 $('b-enregistrer-r').addEventListener('click', function () {
   var code = etat.code;
   var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value };
@@ -578,7 +632,7 @@ $('b-zip').addEventListener('click', function () {
       if (i >= photos.length) return Promise.resolve();
       var ph = photos[i];
       message('m-zip', 'Téléchargement ' + (i + 1) + ' / ' + photos.length + '…');
-      return fetch(urlImage(code, ph.id)).then(function (r) {
+      return fetch(urlImageFetch(code, ph.id), { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('image ' + ph.id);
         return r.arrayBuffer();
       }).then(function (buf) {
@@ -926,7 +980,7 @@ function vuePhoto(code, id, blob) {
     aOuvrir.href = urlImage(code, id);
   }
   bEnr.onclick = function () {
-    var obtenir = blob ? Promise.resolve(blob) : fetch(urlImage(code, id)).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); });
+    var obtenir = blob ? Promise.resolve(blob) : fetch(urlImageFetch(code, id), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); });
     obtenir.then(function (b) {
       var f = new File([b], nomFichier, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -965,11 +1019,23 @@ function vueDiaporama() {
       if (!vivant) return;
       duree = j.reglages.diapo || DEFAUT.diapo;
       var premiere = photos.length === 0;
+      // Photos supprimées depuis les réglages
+      var presentes = {}; j.photos.forEach(function (p) { presentes[p.id] = true; });
+      var courante = photos[index] && photos[index].id;
+      photos = photos.filter(function (p) { return presentes[p.id]; });
+      nouvelles = nouvelles.filter(function (p) { return presentes[p.id]; });
+      index = courante ? photos.findIndex(function (p) { return p.id === courante; }) : -1;
+      if (courante && index < 0) {
+        index = -1;
+        if (!photos.length) { actif.classList.remove('visible'); $('diapo-vide').hidden = false; $('diapo-coin').hidden = true; clearTimeout(minuterie); }
+        else nouvelles.unshift(photos[0]);
+      }
       j.photos.forEach(function (p) {
         if (vus[p.id]) return;
         vus[p.id] = true; photos.push(p);
         if (!premiere) nouvelles.push(p);
       });
+      premiere = premiere || (index < 0 && !nouvelles.length);
       if (premiere && photos.length) { index = photos.length - 2; montrerSuivante(); }
       else if (nouvelles.length && !enTransition) { clearTimeout(minuterie); montrerSuivante(); }
     }).catch(function () {}).finally(function () { if (vivant) poll = setTimeout(charger, POLL_DIAPO); });

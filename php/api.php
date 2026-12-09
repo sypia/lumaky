@@ -98,6 +98,22 @@ function lister_photos($code) {
   return is_array($l) ? $l : [];
 }
 
+// Miniature 270 × 480 pour la galerie des réglages (si GD est disponible, sinon l'image entière).
+function miniature($f) {
+  $m = substr($f, 0, -4) . '_m.jpg';
+  if (is_file($m)) { return $m; }
+  if (!function_exists('imagecreatefromjpeg')) { return $f; }
+  $src = @imagecreatefromjpeg($f);
+  if (!$src) { return $f; }
+  $l = imagesx($src); $h = imagesy($src);
+  $ml = 270; $mh = (int) round($h * $ml / $l);
+  $dst = imagecreatetruecolor($ml, $mh);
+  imagecopyresampled($dst, $src, 0, 0, 0, 0, $ml, $mh, $l, $h);
+  imagejpeg($dst, $m, 80);
+  imagedestroy($src); imagedestroy($dst);
+  return is_file($m) ? $m : $f;
+}
+
 $action = $_GET['a'] ?? $_POST['a'] ?? '';
 
 switch ($action) {
@@ -183,6 +199,23 @@ switch ($action) {
     repondre(['id' => $id, 'n' => count($liste)]);
   }
 
+  case 'supprimer': {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { erreur('POST attendu', 405); }
+    $code = strtoupper($_POST['code'] ?? '');
+    $s = lire_session($code);
+    if (!admin_ok($s, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
+    $id = $_POST['id'] ?? '';
+    if (!id_valide($id)) { erreur('identifiant invalide'); }
+    $verrou = fopen(dossier_session($code) . '/verrou', 'c');
+    flock($verrou, LOCK_EX);
+    $liste = array_values(array_filter(lister_photos($code), function ($p) use ($id) { return $p['id'] !== $id; }));
+    ecrire_json(dossier_session($code) . '/photos.json', $liste);
+    flock($verrou, LOCK_UN);
+    $base = dossier_session($code) . '/photos/' . $id;
+    @unlink($base . '.jpg'); @unlink($base . '_m.jpg');
+    repondre(['ok' => true, 'n' => count($liste)]);
+  }
+
   case 'liste': {
     $code = strtoupper($_GET['code'] ?? '');
     $s = lire_session($code);
@@ -195,6 +228,11 @@ switch ($action) {
     if (!code_valide($code) || !id_valide($id)) { erreur('paramètres invalides'); }
     $f = dossier_session($code) . '/photos/' . $id . '.jpg';
     if (!is_file($f)) { erreur('image introuvable', 404); }
+    // Les images sont lisibles par n'importe quel site qui connaît leur adresse (aucun cookie en jeu).
+    // Toujours le même en-tête : une image gardée en cache reste utilisable par fetch().
+    header_remove('Vary');
+    header('Access-Control-Allow-Origin: *');
+    if (isset($_GET['mini'])) { $f = miniature($f); }
     header('Content-Type: image/jpeg');
     header('Content-Length: ' . filesize($f));
     header('Cache-Control: public, max-age=31536000, immutable');

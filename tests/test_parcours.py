@@ -168,12 +168,29 @@ with sync_playwright() as pw:
     p.wait_for_function("document.getElementById('r-compte').value !== ''")
     p.fill('#r-diapo', '12'); p.click('#b-enregistrer-r'); time.sleep(0.6)
     ok(api('session&code=' + code)['reglages']['diapo'] == 12, 'réglage enregistré')
+    p.wait_for_function("document.querySelectorAll('#galerie img').length === 4")
+    p.wait_for_function("[...document.querySelectorAll('#galerie img')].every(i => i.complete && i.naturalWidth > 0)")
+    ok(p.evaluate("document.querySelector('#galerie img').naturalWidth") == 270, 'galerie : 4 miniatures (270 px)')
     p.screenshot(path=f'{SORTIE}/12-reglages.png', full_page=True)
+    # Voir une photo en grand (elle passe dans le cache du navigateur), puis ZIP : ne doit pas casser
+    p.click('#galerie button:nth-child(2)')
+    p.wait_for_function("document.getElementById('img-vision').naturalWidth > 0")
+    p.screenshot(path=f'{SORTIE}/13-visionneuse.png')
+    p.click('#b-vision-fermer')
     with p.expect_download(timeout=20000) as dl:
         p.click('#b-zip')
     chemin = dl.value.path()
     z = zipfile.ZipFile(chemin)
-    ok(z.testzip() is None and len(z.namelist()) == 4, f'ZIP valide avec 4 photos ({z.namelist()})')
+    ok(z.testzip() is None and len(z.namelist()) == 4, f'ZIP valide avec 4 photos, même après affichage en grand ({z.namelist()})')
+    # Supprimer une photo (en deux temps)
+    avant = d.evaluate('window.__diapo()')['photos']
+    p.click('#galerie button:first-child'); p.wait_for_selector('#visionneuse:not([hidden])')
+    p.click('#b-vision-suppr'); time.sleep(0.3)
+    ok(len(api('liste&code=' + code)['photos']) == 4, 'suppression : rien avant confirmation')
+    p.click('#b-vision-suppr'); p.wait_for_selector('#visionneuse', state='hidden')
+    ok(len(api('liste&code=' + code)['photos']) == 3 and p.evaluate("document.querySelectorAll('#galerie img').length") == 3, 'photo supprimée (serveur et galerie)')
+    d.wait_for_function("window.__diapo().photos === 3", timeout=10000)
+    ok(avant == 4, 'diaporama : la photo supprimée disparaît')
 
     # 9. Rejoindre avec le code tapé, code inconnu
     p.goto(SITE); p.fill('#i-code', 'ZZZZZZ'); p.click('#b-rejoindre'); time.sleep(0.5)
