@@ -49,6 +49,7 @@ with sync_playwright() as pw:
     prendre(); t.click('#b-envoyer-photo')
     t.wait_for_function("location.hash.indexOf('#p=') === 0", timeout=10000)
     ok(nb(code) == 3 and t.is_visible('#b-enregistrer-photo'), 'téléphone : « Envoyer » envoie, puis propose d\'enregistrer et de partager')
+    ok(t.is_hidden('#invitation') and t.is_visible('#b-recommencer'), 'téléphone : pas de « À ton tour ! » quand on est déjà en mode photo')
     nav.close()
 print('\n'.join(res)); print('Erreurs JS :', err or 'aucune')
 e = [x for x in res if x.startswith('ÉCHEC')]; print(f'{len(res) - len(e)} / {len(res)} OK'); sys.exit(1 if e or err else 0)
