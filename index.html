@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.12">
+<meta name="lumaky-version" content="1.13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -145,9 +145,13 @@
   .diapo .vide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .diapo .vide .qr { width: min(40vmin, 360px); }
   .diapo .vide p { font-size: min(4vmin, 32px); }
-  .diapo .sortie { position: absolute; top: 12px; left: 12px; opacity: 0; transition: opacity .3s; cursor: pointer; }
+  .diapo .commandes-diapo { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 12px;
+    opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .diapo .commandes-diapo button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .diapo .commandes-diapo svg { width: 18px; height: 18px; flex: none; }
   .diapo.souris { cursor: default; }
-  .diapo.souris .sortie { opacity: 1; }
+  .diapo.souris .commandes-diapo { opacity: 1; pointer-events: auto; }
 
   /* Page photo */
   .photo-page img.montage { display: block; width: 100%; max-width: 420px; margin: 16px auto; border-radius: 10px; background: #222; }
@@ -182,7 +186,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.12" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.13" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -381,21 +385,24 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.12" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.13" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.12" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.13" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
-    <button class="pastille sortie" id="b-quitter-diapo">‹ Quitter</button>
+    <div class="commandes-diapo">
+      <button class="pastille" id="b-quitter-diapo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span>Quitter</span></button>
+      <button class="pastille" id="b-plein-diapo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="entrer" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="sortir" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg><span>Plein écran</span></button>
+    </div>
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.12"></script>
+<script src="lib/qrcode.js?v=1.13"></script>
 <script>
 (function () {
 'use strict';
@@ -419,7 +426,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.12';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.13';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -1319,7 +1326,37 @@ document.addEventListener('keydown', function (e) {
   d.addEventListener('pointermove', function () { d.classList.add('souris'); clearTimeout(t); t = setTimeout(function () { d.classList.remove('souris'); }, 2500); });
   d.addEventListener('click', function () { d.classList.add('souris'); clearTimeout(t); t = setTimeout(function () { d.classList.remove('souris'); }, 2500); });
 })();
-$('b-quitter-diapo').addEventListener('click', function (e) { e.stopPropagation(); aller('#s=' + etat.code); });
+// Vrai plein écran (sans barre d'adresse), si le navigateur le permet
+function pleinEcranActif() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function basculerPleinEcran() {
+  var d = document.documentElement;
+  if (pleinEcranActif()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else { var f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { var r = f.call(d); if (r && r.catch) r.catch(function () {}); } }
+}
+function majBoutonPleinEcran() {
+  var b = $('b-plein-diapo'), actif = pleinEcranActif();
+  b.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  b.querySelector('span').textContent = actif ? 'Quitter le plein écran' : 'Plein écran';
+  b.querySelector('.entrer').style.display = actif ? 'none' : '';
+  b.querySelector('.sortir').style.display = actif ? '' : 'none';
+}
+document.addEventListener('fullscreenchange', majBoutonPleinEcran);
+document.addEventListener('webkitfullscreenchange', majBoutonPleinEcran);
+majBoutonPleinEcran();
+['b-quitter-diapo', 'b-plein-diapo'].forEach(function (id) {
+  $(id).addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  $(id).addEventListener('pointerup', function (e) { e.stopPropagation(); });
+});
+$('b-plein-diapo').addEventListener('click', function (e) { e.stopPropagation(); basculerPleinEcran(); });
+$('b-quitter-diapo').addEventListener('click', function (e) {
+  e.stopPropagation();
+  if (pleinEcranActif()) basculerPleinEcran();
+  aller('#s=' + etat.code);
+});
+// Touche F : plein écran dans le diaporama
+document.addEventListener('keydown', function (e) {
+  if (etat.vue === 'diaporama' && (e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); basculerPleinEcran(); }
+});
 
 // ---------------------------------------------------------------- Version
 var versionPage = document.querySelector('meta[name=lumaky-version]').content;
