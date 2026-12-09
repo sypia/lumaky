@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.2">
+<meta name="lumaky-version" content="1.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -342,7 +342,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.2"></script>
+<script src="lib/qrcode.js?v=1.3"></script>
 <script>
 (function () {
 'use strict';
@@ -354,7 +354,11 @@ try { var apiTest = localStorage.getItem('lumaky.api.v1'); if (apiTest) API = ap
 
 var DEFAUT = { compte: 5, resultat: 30, diapo: 10 };
 var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode posé (non réglable)
-var MONTAGE = { l: 1080, h: 1920, marge: 40, haut: 60, ecart: 30, fond: '#ffffff' };
+var MONTAGE = { l: 1080, h: 1920, marge: 40, haut: 40, ecart: 24, fond: '#ffffff', logoH: 110 };
+// Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
+var logoMontage = new Promise(function (r) {
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.3';
+});
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
 // ---------------------------------------------------------------- Petits outils
@@ -674,7 +678,14 @@ function monter(photos) {
   var lp = M.l - 2 * M.marge, hp = Math.round(lp * 9 / 16);
   x.imageSmoothingQuality = 'high';
   photos.forEach(function (p, i) { x.drawImage(p, M.marge, M.haut + i * (hp + M.ecart), lp, hp); });
-  return new Promise(function (r) { c.toBlob(function (b) { r(b); }, 'image/jpeg', 0.9); });
+  var basPhotos = M.haut + 3 * hp + 2 * M.ecart;
+  return logoMontage.then(function (logo) {
+    if (logo) {
+      var h = Math.min(M.logoH, logo.naturalHeight), l = Math.round(logo.naturalWidth * h / logo.naturalHeight);
+      x.drawImage(logo, Math.round((M.l - l) / 2), Math.round(basPhotos + (M.h - basPhotos - h) / 2), l, h);
+    }
+    return new Promise(function (r) { c.toBlob(function (b) { r(b); }, 'image/jpeg', 0.9); });
+  });
 }
 function envoyer(code, blob) {
   var essais = 0;
