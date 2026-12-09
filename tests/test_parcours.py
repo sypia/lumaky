@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     p.goto(SITE)
     p.wait_for_selector('#v-accueil:not([hidden])')
     p.screenshot(path=f'{SORTIE}/01-accueil.png')
-    p.click('#b-creer')
+    p.click('#b-creer-v')
     p.wait_for_selector('#v-session:not([hidden])')
     code = p.inner_text('#t-code').strip()
     admin = p.inner_text('#t-admin').strip()

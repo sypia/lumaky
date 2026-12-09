@@ -134,10 +134,12 @@ switch ($action) {
       'admin' => hash('sha256', 'lumaky:' . $admin),
       'cree' => time(),
       'reglages' => REGLAGES_DEFAUT,
+      // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
+      'format' => (($_POST['format'] ?? '') === 'horizontal') ? 'horizontal' : 'vertical',
     ];
     ecrire_json(dossier_session($code) . '/session.json', $session);
     ecrire_json(dossier_session($code) . '/photos.json', []);
-    repondre(['code' => $code, 'admin' => $admin, 'reglages' => $session['reglages']]);
+    repondre(['code' => $code, 'admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format']]);
   }
 
   case 'session': {
@@ -146,6 +148,7 @@ switch ($action) {
     repondre([
       'code' => $code,
       'reglages' => $s['reglages'],
+      'format' => $s['format'] ?? 'vertical',
       'photos' => count(lister_photos($code)),
     ]);
   }
@@ -236,7 +239,7 @@ switch ($action) {
   case 'liste': {
     $code = strtoupper($_GET['code'] ?? '');
     $s = lire_session($code);
-    repondre(['reglages' => $s['reglages'], 'photos' => lister_photos($code)]);
+    repondre(['reglages' => $s['reglages'], 'format' => $s['format'] ?? 'vertical', 'photos' => lister_photos($code)]);
   }
 
   case 'image': {

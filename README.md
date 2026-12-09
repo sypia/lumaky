@@ -1,6 +1,12 @@
 # Lumaky
 
-Photomaton à partager : 3 photos en 16:9, montées dans une image verticale 1080 × 1920, récupérables par QR code et affichées en direct dans un diaporama.
+Photomaton à partager : 3 photos montées dans une image, récupérables par QR code et affichées en direct dans un diaporama.
+
+Deux formats, choisis à la création de la session :
+- vertical : 1080 × 1920, 3 photos 16:9 empilées ;
+- horizontal : 1920 × 1080, 3 photos verticales (584 × 830, environ 7:10) côte à côte. Les téléphones se tiennent à la verticale ; l'iPad peut être dans les deux sens.
+
+Marges de 60 px, bande blanche en bas avec le logo (façon Polaroid).
 
 ## Organisation
 
@@ -35,6 +41,7 @@ Les origines autorisées à appeler l'API sont en tête de `api.php`.
 ```
 tests/serveurs.sh                 # site sur :8098, copie du PHP sur :8099
 python3 tests/test_parcours.py /tmp
+python3 tests/test_horizontal.py /tmp
 python3 tests/test_debordements.py /tmp   # rien ne sort de l'écran sur téléphone
 ```
 
