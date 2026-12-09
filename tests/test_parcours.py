@@ -1,0 +1,181 @@
+"""Test complet de Lumaky avec une fausse caméra.
+Lancer d'abord tests/serveurs.sh, puis : python3 tests/test_parcours.py [dossier_captures]
+"""
+import json, sys, os, time, zipfile, io, urllib.request
+from playwright.sync_api import sync_playwright
+
+SITE = 'http://127.0.0.1:8098/'
+API = 'http://127.0.0.1:8099/api.php'
+SORTIE = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
+ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+INIT = "localStorage.setItem('lumaky.api.v1', '%s');" % API
+erreurs = []
+resultats = []
+
+def ok(cond, quoi):
+    resultats.append(('OK ' if cond else 'ÉCHEC ') + quoi)
+    if not cond:
+        print('ÉCHEC', quoi)
+
+def api(action, **form):
+    import urllib.parse
+    if form:
+        data = urllib.parse.urlencode(form).encode()
+        return json.load(urllib.request.urlopen(API + '?a=' + action, data))
+    return json.load(urllib.request.urlopen(API + '?a=' + action))
+
+def page_neuve(nav, **opts):
+    ctx = nav.new_context(**opts)
+    ctx.add_init_script(INIT)
+    ctx.grant_permissions(['camera'])
+    p = ctx.new_page()
+    p.on('pageerror', lambda e: erreurs.append(str(e)))
+    p.on('console', lambda m: m.type == 'error' and erreurs.append('console: ' + m.text))
+    return ctx, p
+
+with sync_playwright() as pw:
+    nav = pw.chromium.launch(args=ARGS)
+
+    # 1. Accueil et création de session (ordinateur)
+    ctx, p = page_neuve(nav, viewport={'width': 1280, 'height': 800}, accept_downloads=True)
+    p.goto(SITE)
+    p.wait_for_selector('#v-accueil:not([hidden])')
+    p.screenshot(path=f'{SORTIE}/01-accueil.png')
+    p.click('#b-creer')
+    p.wait_for_selector('#v-session:not([hidden])')
+    code = p.inner_text('#t-code').strip()
+    admin = p.inner_text('#t-admin').strip()
+    ok(len(code) == 6, f'session créée ({code})')
+    ok(len(admin) == 8 and p.is_visible('#nouvel-admin'), 'code admin affiché à la création')
+    ok(p.is_visible('#b-reglages'), 'bouton Réglages visible pour le créateur')
+    p.screenshot(path=f'{SORTIE}/02-session.png')
+
+    # Compte à rebours court pour aller vite
+    api('reglages', code=code, admin=admin, reglages=json.dumps({'compte': 1, 'resultat': 8, 'diapo': 3}))
+
+    # 2. Photomaton posé
+    p.click('[data-role=photomaton]')
+    p.wait_for_selector('#v-photomaton:not([hidden])')
+    p.wait_for_function("document.getElementById('video-pm').videoWidth > 0", timeout=10000)
+    time.sleep(0.5)
+    p.screenshot(path=f'{SORTIE}/03-photomaton.png')
+    p.click('#b-go')
+    p.wait_for_selector('#chiffre-pm:not([hidden])', timeout=5000)
+    p.screenshot(path=f'{SORTIE}/04-compte.png')
+    p.wait_for_selector('#v-resultat:not([hidden])', timeout=20000)
+    p.wait_for_selector('#qr-resultat svg', timeout=10000)
+    time.sleep(0.3)
+    p.screenshot(path=f'{SORTIE}/05-resultat.png')
+    taille = p.evaluate("(() => { const i = document.getElementById('img-resultat'); return [i.naturalWidth, i.naturalHeight]; })()")
+    ok(taille == [1080, 1920], f'montage 1080x1920 ({taille})')
+    liste = api('liste&code=' + code)
+    ok(len(liste['photos']) == 1, 'photo enregistrée sur le serveur')
+    # retour automatique après 8 s
+    p.wait_for_selector('#v-photomaton:not([hidden])', timeout=15000)
+    ok(True, 'retour automatique au photomaton')
+
+    # 3. Page ouverte par le QR code (téléphone, portrait)
+    pid = liste['photos'][0]['id']
+    ctx2, t = page_neuve(nav, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
+    t.goto(f'{SITE}#p={code}.{pid}')
+    t.wait_for_selector('#v-photo:not([hidden])')
+    t.wait_for_function("document.getElementById('img-photo').naturalWidth > 0", timeout=10000)
+    t.screenshot(path=f'{SORTIE}/06-page-qr.png')
+    ok(t.is_visible('#b-a-ton-tour'), 'invitation à devenir photomaton')
+    t.click('#b-a-ton-tour')
+    t.wait_for_selector('#v-tel:not([hidden])')
+    ok(True, 'invitation mène au choix du mode téléphone')
+
+    # 4. Téléphone mode manuel, d'abord en portrait (message pour tourner)
+    t.click('#b-mode-manuel')
+    t.wait_for_selector('#v-manuel:not([hidden])')
+    time.sleep(0.5)
+    ok(t.is_visible('#v-manuel .tourner'), 'portrait : message « Tourne ton téléphone »')
+    t.screenshot(path=f'{SORTIE}/07-tourner.png')
+    t.set_viewport_size({'width': 844, 'height': 390})
+    time.sleep(0.5)
+    ok(not t.is_visible('#v-manuel .tourner'), 'paysage : message caché')
+    t.wait_for_function("document.getElementById('video-man').videoWidth > 0", timeout=10000)
+    t.screenshot(path=f'{SORTIE}/08-manuel.png')
+    t.click('#b-camera-man'); time.sleep(0.5)
+    for i in range(3):
+        t.click('#b-declencher'); time.sleep(0.3)
+    t.wait_for_selector('#v-photo:not([hidden])', timeout=15000)
+    t.wait_for_function("document.getElementById('m-photo').textContent.indexOf('écran') >= 0 && location.hash.indexOf('#p=') === 0", timeout=15000)
+    t.set_viewport_size({'width': 390, 'height': 844}); time.sleep(0.3)
+    t.screenshot(path=f'{SORTIE}/09-fin-telephone.png')
+    ok(len(api('liste&code=' + code)['photos']) == 2, 'photo du téléphone (manuel) envoyée')
+
+    # 5. Téléphone mode posé
+    t.click('#b-recommencer')
+    t.wait_for_selector('#v-tel:not([hidden])')
+    t.set_viewport_size({'width': 844, 'height': 390})
+    t.click('#b-mode-pose')
+    t.wait_for_function("document.getElementById('video-pm').videoWidth > 0", timeout=10000)
+    ok(t.is_visible('#b-camera-pm'), 'mode posé : bouton caméra visible')
+    t.click('#b-go')
+    t.wait_for_selector('#v-photo:not([hidden])', timeout=30000)
+    t.wait_for_function("location.hash.indexOf('#p=') === 0", timeout=15000)
+    ok(len(api('liste&code=' + code)['photos']) == 3, 'photo du téléphone (posé, 3 x 5 s) envoyée')
+
+    # 6. Diaporama (TV)
+    ctx3, d = page_neuve(nav, viewport={'width': 1920, 'height': 1080})
+    d.goto(f'{SITE}#s={code}&r=diaporama')
+    d.wait_for_selector('#diapo-coin:not([hidden])', timeout=10000)
+    time.sleep(1.2)
+    d.screenshot(path=f'{SORTIE}/10-diaporama.png')
+    e1 = d.evaluate('window.__diapo()')
+    ok(e1['photos'] == 3, f'diaporama : 3 photos ({e1})')
+    ok(not d.is_visible('#b-reglages'), 'diaporama sans réglages')
+    time.sleep(3.5)
+    e2 = d.evaluate('window.__diapo()')
+    ok(e2['src'] != e1['src'], 'diaporama : passe à la suivante (3 s)')
+    # nouvelle photo : apparaît tout de suite
+    p.click('#b-go')
+    p.wait_for_selector('#v-resultat:not([hidden])', timeout=20000)
+    p.wait_for_selector('#qr-resultat svg', timeout=10000)
+    nouvel = api('liste&code=' + code)['photos'][-1]['id']
+    d.wait_for_function(f"(window.__diapo().src || '').indexOf('{nouvel}') >= 0", timeout=12000)
+    ok(True, 'diaporama : nouvelle photo affichée en direct')
+
+    # 7. Invité : pas d'accès aux réglages sans code admin
+    ctx4, g = page_neuve(nav, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    g.goto(f'{SITE}#s={code}')
+    g.wait_for_selector('#v-session:not([hidden])')
+    ok(not g.is_visible('#b-reglages') and g.is_visible('#b-reglages-admin'), 'invité : réglages cachés, accès par code admin')
+    ok(g.get_attribute('#roles .btn:first-child', 'data-role') == 'telephone', 'téléphone : « Mon téléphone » en premier')
+    g.screenshot(path=f'{SORTIE}/11-invite.png')
+    g.goto(f'{SITE}#s={code}&r=reglages'); time.sleep(0.3)
+    ok(g.is_visible('#v-session'), 'invité : lien direct vers réglages refusé')
+    g.click('#b-reglages-admin'); g.fill('#i-admin', 'XXXXXXXX'); g.click('#b-admin'); time.sleep(0.5)
+    ok('incorrect' in g.inner_text('#m-admin'), 'mauvais code admin refusé')
+    g.fill('#i-admin', admin.lower()); g.click('#b-admin')
+    g.wait_for_selector('#v-reglages:not([hidden])')
+    ok(True, 'bon code admin ouvre les réglages sur un autre appareil')
+
+    # 8. Réglages et ZIP (ordinateur)
+    p.goto(f'{SITE}#s={code}&r=reglages')
+    p.wait_for_function("document.getElementById('r-compte').value !== ''")
+    p.fill('#r-diapo', '12'); p.click('#b-enregistrer-r'); time.sleep(0.6)
+    ok(api('session&code=' + code)['reglages']['diapo'] == 12, 'réglage enregistré')
+    p.screenshot(path=f'{SORTIE}/12-reglages.png', full_page=True)
+    with p.expect_download(timeout=20000) as dl:
+        p.click('#b-zip')
+    chemin = dl.value.path()
+    z = zipfile.ZipFile(chemin)
+    ok(z.testzip() is None and len(z.namelist()) == 4, f'ZIP valide avec 4 photos ({z.namelist()})')
+
+    # 9. Rejoindre avec le code tapé, code inconnu
+    p.goto(SITE); p.fill('#i-code', 'ZZZZZZ'); p.click('#b-rejoindre'); time.sleep(0.5)
+    ok('introuvable' in p.inner_text('#m-accueil'), 'code inconnu signalé')
+    p.fill('#i-code', code.lower()); p.click('#b-rejoindre')
+    p.wait_for_selector('#v-session:not([hidden])')
+    ok(True, 'rejoindre avec le code tapé à la main')
+
+    nav.close()
+
+print('\n'.join(resultats))
+print('Erreurs JS :', erreurs if erreurs else 'aucune')
+echecs = [r for r in resultats if r.startswith('ÉCHEC')]
+print(f'{len(resultats) - len(echecs)} / {len(resultats)} OK')
+sys.exit(1 if echecs or erreurs else 0)

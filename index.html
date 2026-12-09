@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="lumaky-version" content="1.1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="site.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<title>Lumaky</title>
+<style>
+  :root {
+    --fond: #111111;
+    --surface: #1c1c1c;
+    --trait: #333333;
+    --texte: #f2f2f2;
+    --doux: #a0a0a0;
+    --accent: #ffd23f;
+    --accent-texte: #111111;
+    --erreur: #ff6b6b;
+    --rayon: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
+  button, input { font: inherit; }
+  [hidden] { display: none !important; }
+
+  .vue { min-height: 100%; }
+  .page { max-width: 560px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px 40px; }
+  h1 { font-size: 40px; letter-spacing: -0.02em; margin: 24px 0 4px; }
+  h2 { font-size: 22px; margin: 28px 0 12px; }
+  p { line-height: 1.45; }
+  .doux { color: var(--doux); }
+  .petit { font-size: 14px; }
+
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+    min-height: 56px; padding: 12px 18px; border-radius: var(--rayon); border: 1px solid var(--trait);
+    background: var(--surface); color: var(--texte); font-size: 18px; font-weight: 600; cursor: pointer;
+    text-decoration: none; text-align: center; }
+  .btn.principal { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn + .btn, .btn + .groupe, .groupe + .btn { margin-top: 12px; }
+  .lien { background: none; border: 0; color: var(--doux); text-decoration: underline; cursor: pointer; padding: 8px 0; font-size: 15px; }
+  .groupe { display: flex; gap: 12px; }
+  .groupe > * { flex: 1; margin: 0 !important; }
+
+  input[type=text], input[type=number] { width: 100%; min-height: 56px; padding: 12px 14px; border-radius: var(--rayon);
+    border: 1px solid var(--trait); background: var(--surface); color: var(--texte); font-size: 18px; }
+  input.code { text-transform: uppercase; letter-spacing: .25em; text-align: center; font-size: 24px; font-weight: 700; }
+  .message { min-height: 1.4em; margin: 10px 0; }
+  .message.erreur { color: var(--erreur); }
+
+  .carte { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 18px; }
+  .code-grand { font-size: 44px; font-weight: 800; letter-spacing: .18em; text-align: center; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  .qr { background: #fff; border-radius: 10px; padding: 10px; line-height: 0; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .bloc-qr { display: flex; gap: 18px; align-items: center; }
+  .bloc-qr .qr { width: 150px; flex: none; }
+  .roles .btn { justify-content: flex-start; min-height: 72px; text-align: left; }
+  .roles .btn small { display: block; font-weight: 400; color: var(--doux); font-size: 14px; }
+  .roles .btn.principal small { color: #3a3a3a; }
+  .roles .ico { font-size: 28px; width: 40px; text-align: center; flex: none; }
+
+  /* Écrans caméra */
+  .ecran { position: fixed; inset: 0; background: #000; overflow: hidden; }
+  .ecran video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .ecran video.miroir { transform: scaleX(-1); }
+  .cadre169 { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 3px solid rgba(255,255,255,.85);
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+  .surcouche { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .surcouche > * { pointer-events: auto; }
+  .chiffre { font-size: min(40vh, 40vw); font-weight: 800; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); line-height: 1; font-variant-numeric: tabular-nums; }
+  .etape { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,.55); padding: 8px 16px; border-radius: 999px; font-size: 20px; font-weight: 700; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.on { animation: flash .45s ease-out; }
+  @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .gros-bouton { width: min(60vmin, 360px); height: min(60vmin, 360px); border-radius: 50%; border: 6px solid #fff;
+    background: var(--accent); color: var(--accent-texte); font-size: min(7vmin, 40px); font-weight: 800; cursor: pointer; }
+  .barre-haut { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .barre-haut > * { pointer-events: auto; }
+  .pastille { background: rgba(0,0,0,.55); color: #fff; border: 0; border-radius: 999px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  .info-attente { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center;
+    font-size: 18px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+
+  /* Résultat (photomaton) */
+  .resultat { position: fixed; inset: 0; background: var(--fond); display: flex; align-items: center; justify-content: center;
+    gap: 5vmin; padding: 4vmin; }
+  .resultat .montage { height: 100%; max-height: 92vh; max-width: 55vw; object-fit: contain; border-radius: 8px; background: #222; }
+  .resultat .cote { width: min(34vw, 380px); text-align: center; }
+  .resultat .qr { width: 100%; }
+  .resultat .cote p { font-size: 20px; margin: 16px 0; }
+  .compte-retour { color: var(--doux); font-size: 15px; }
+  @media (orientation: portrait) {
+    .resultat { flex-direction: column; }
+    .resultat .montage { max-height: 58vh; max-width: 90vw; }
+    .resultat .cote { width: min(70vw, 360px); }
+    .resultat .cote .qr { width: 55%; margin: 0 auto; }
+  }
+
+  /* Téléphone */
+  .tourner { position: fixed; inset: 0; background: var(--fond); display: none; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; padding: 24px; z-index: 50; }
+  .tourner .ico { font-size: 64px; }
+  @media (orientation: portrait) { .tel-actif .tourner { display: flex; } }
+  .commandes-droite { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .declencheur { width: 78px; height: 78px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.25); cursor: pointer; }
+  .declencheur:active { background: #fff; }
+  .vignettes { position: absolute; left: max(16px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; }
+  .vignettes canvas { width: 96px; height: 54px; border: 2px solid #fff; border-radius: 4px; background: #222; }
+
+  /* Diaporama */
+  .diapo { position: fixed; inset: 0; background: #000; overflow: hidden; cursor: none; }
+  .diapo img.vue-diapo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .9s ease; }
+  .diapo img.vue-diapo.visible { opacity: 1; }
+  .diapo .coin { position: absolute; right: 2.5vmin; bottom: 2.5vmin; background: #fff; color: #111; border-radius: 12px;
+    padding: 1.2vmin; width: min(22vmin, 220px); text-align: center; cursor: default; }
+  .diapo .coin .qr { padding: 0; }
+  .diapo .coin div.t { font-size: min(2.2vmin, 18px); font-weight: 700; margin-top: .8vmin; line-height: 1.2; }
+  .diapo .vide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .diapo .vide .qr { width: min(40vmin, 360px); }
+  .diapo .vide p { font-size: min(4vmin, 32px); }
+  .diapo .sortie { position: absolute; top: 12px; left: 12px; opacity: 0; transition: opacity .3s; cursor: pointer; }
+  .diapo.souris { cursor: default; }
+  .diapo.souris .sortie { opacity: 1; }
+
+  /* Page photo */
+  .photo-page img.montage { display: block; width: 100%; max-width: 420px; margin: 16px auto; border-radius: 10px; background: #222; aspect-ratio: 9 / 16; object-fit: contain; }
+
+  .attente { display: inline-block; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent;
+    border-radius: 50%; animation: tourne .8s linear infinite; vertical-align: -3px; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+
+  .reglage { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+  .reglage label { flex: 1; }
+  .reglage input { width: 110px; text-align: center; }
+  .pied { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<!-- ACCUEIL -->
+<section class="vue" id="v-accueil" hidden>
+  <div class="page">
+    <h1>Lumaky</h1>
+    <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
+    <div id="reprendre" hidden>
+      <button class="btn principal" id="b-reprendre"></button>
+    </div>
+    <h2>Nouvelle session</h2>
+    <button class="btn" id="b-creer">Créer une session</button>
+    <h2>Rejoindre une session</h2>
+    <input type="text" class="code" id="i-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
+    <button class="btn" id="b-rejoindre" style="margin-top:12px">Rejoindre</button>
+    <div class="message" id="m-accueil"></div>
+    <div class="pied" id="pied"></div>
+  </div>
+</section>
+
+<!-- SESSION : choix du rôle -->
+<section class="vue" id="v-session" hidden>
+  <div class="page">
+    <button class="lien" data-aller="accueil">‹ Accueil</button>
+    <div class="carte">
+      <div class="bloc-qr">
+        <div class="qr" id="qr-session"></div>
+        <div>
+          <div class="doux petit">Code de la session</div>
+          <div class="code-grand" id="t-code"></div>
+          <div class="doux petit">Scanne le QR code ou tape ce code pour rejoindre.</div>
+        </div>
+      </div>
+    </div>
+    <div class="carte" id="nouvel-admin" hidden style="margin-top:12px">
+      <div class="doux petit">Code admin (pour ouvrir les réglages sur un autre appareil)</div>
+      <div class="code-grand" id="t-admin" style="font-size:30px"></div>
+      <div class="doux petit">Garde-le pour toi : les invités n'en ont pas besoin.</div>
+    </div>
+    <h2>Que fait cet appareil ?</h2>
+    <div class="roles" id="roles">
+      <button class="btn" data-role="photomaton"><span class="ico">📷</span><span>Photomaton<small>Appareil posé (iPad…), 3 photos avec compte à rebours</small></span></button>
+      <button class="btn" data-role="telephone"><span class="ico">📱</span><span>Mon téléphone<small>Je prends mes 3 photos moi-même</small></span></button>
+      <button class="btn" data-role="diaporama"><span class="ico">🖼️</span><span>Diaporama<small>Écran, TV : toutes les photos en boucle</small></span></button>
+    </div>
+    <div style="margin-top:20px">
+      <button class="btn" id="b-reglages" hidden>⚙️ Réglages de la session</button>
+      <button class="lien" id="b-reglages-admin" hidden>Réglages (code admin)</button>
+    </div>
+  </div>
+</section>
+
+<!-- CODE ADMIN -->
+<section class="vue" id="v-admin" hidden>
+  <div class="page">
+    <button class="lien" data-aller="session">‹ Retour</button>
+    <h2>Réglages de la session</h2>
+    <p class="doux">Entre le code admin donné à la création de la session.</p>
+    <input type="text" class="code" id="i-admin" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE ADMIN">
+    <button class="btn principal" id="b-admin" style="margin-top:12px">Ouvrir les réglages</button>
+    <div class="message" id="m-admin"></div>
+  </div>
+</section>
+
+<!-- RÉGLAGES -->
+<section class="vue" id="v-reglages" hidden>
+  <div class="page">
+    <button class="lien" data-aller="session">‹ Retour</button>
+    <h2>Réglages de la session <span id="t-code-r"></span></h2>
+    <p class="doux petit">Ils s'appliquent à tous les photomatons posés de la session, pas aux téléphones.</p>
+    <div class="reglage"><label for="r-compte">Compte à rebours (secondes)</label><input type="number" id="r-compte" min="1" max="30" inputmode="numeric"></div>
+    <div class="reglage"><label for="r-resultat">Affichage du résultat (secondes)</label><input type="number" id="r-resultat" min="5" max="600" inputmode="numeric"></div>
+    <div class="reglage"><label for="r-diapo">Diaporama : durée par montage (secondes)</label><input type="number" id="r-diapo" min="2" max="120" inputmode="numeric"></div>
+    <button class="btn principal" id="b-enregistrer-r" style="margin-top:16px">Enregistrer</button>
+    <div class="message" id="m-reglages"></div>
+    <h2>Photos</h2>
+    <p id="t-nb-photos" class="doux"></p>
+    <button class="btn" id="b-zip">Télécharger toutes les photos (ZIP)</button>
+    <div class="message" id="m-zip"></div>
+    <h2>Codes</h2>
+    <div class="carte">
+      <div class="doux petit">Code de la session</div>
+      <div class="code-grand" id="t-code-r2" style="font-size:30px"></div>
+      <div class="doux petit" style="margin-top:10px">Code admin</div>
+      <div class="code-grand" id="t-admin-r" style="font-size:30px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- PHOTOMATON (posé) : utilisé aussi par le téléphone en mode posé -->
+<section class="vue" id="v-photomaton" hidden>
+  <div class="ecran" id="ecran-pm">
+    <video id="video-pm" playsinline muted autoplay></video>
+    <div class="cadre169" id="cadre-pm"></div>
+    <div class="flash" id="flash-pm"></div>
+    <div class="barre-haut">
+      <button class="pastille" id="b-quitter-pm">‹ Quitter</button>
+      <span>
+        <button class="pastille" id="b-camera-pm" hidden>🔄 Caméra</button>
+        <button class="pastille" id="b-plein-pm" hidden>⛶ Plein écran</button>
+      </span>
+    </div>
+    <div class="etape" id="etape-pm" hidden></div>
+    <div class="surcouche">
+      <button class="gros-bouton" id="b-go">C'est parti !</button>
+      <div class="chiffre" id="chiffre-pm" hidden></div>
+      <div id="travail-pm" hidden style="font-size:24px;font-weight:700"><span class="attente"></span> Montage en cours…</div>
+    </div>
+    <div class="info-attente" id="info-pm"></div>
+    <div class="message erreur" id="m-pm" style="position:absolute;bottom:60px;left:0;right:0;text-align:center"></div>
+  </div>
+  <div class="tourner"><div class="ico">↻</div><h2>Tourne ton téléphone</h2><p class="doux">Les photos se prennent à l'horizontale.</p></div>
+</section>
+
+<!-- RÉSULTAT (photomaton posé) -->
+<section class="vue" id="v-resultat" hidden>
+  <div class="resultat">
+    <img class="montage" id="img-resultat" alt="Votre montage">
+    <div class="cote">
+      <div class="qr" id="qr-resultat"></div>
+      <p id="t-resultat">Scanne pour récupérer ta photo</p>
+      <button class="btn" id="b-fini">Terminer</button>
+      <p class="compte-retour" id="t-retour"></p>
+    </div>
+  </div>
+</section>
+
+<!-- TÉLÉPHONE : choix du mode -->
+<section class="vue" id="v-tel" hidden>
+  <div class="page">
+    <button class="lien" data-aller="session">‹ Retour</button>
+    <h2>Comment tu veux faire ?</h2>
+    <div class="roles">
+      <button class="btn principal" id="b-mode-manuel"><span class="ico">👆</span><span>Je déclenche<small>J'appuie moi-même pour chacune des 3 photos</small></span></button>
+      <button class="btn" id="b-mode-pose"><span class="ico">⏱️</span><span>Je pose le téléphone<small>3 comptes à rebours de 5 secondes, comme un photomaton</small></span></button>
+    </div>
+    <p class="doux petit" style="margin-top:20px">Les photos se prennent téléphone tourné à l'horizontale. Pas de deuxième essai : la photo ratée fait partie du jeu !</p>
+  </div>
+</section>
+
+<!-- TÉLÉPHONE : mode manuel -->
+<section class="vue" id="v-manuel" hidden>
+  <div class="ecran">
+    <video id="video-man" playsinline muted autoplay></video>
+    <div class="cadre169" id="cadre-man"></div>
+    <div class="flash" id="flash-man"></div>
+    <div class="barre-haut">
+      <button class="pastille" id="b-quitter-man">‹ Quitter</button>
+      <button class="pastille" id="b-camera-man">🔄 Caméra</button>
+    </div>
+    <div class="etape" id="etape-man">Photo 1 / 3</div>
+    <div class="vignettes" id="vignettes"></div>
+    <div class="commandes-droite">
+      <button class="declencheur" id="b-declencher" aria-label="Prendre la photo"></button>
+    </div>
+    <div class="surcouche" id="travail-man" hidden><div style="font-size:24px;font-weight:700"><span class="attente"></span> Montage en cours…</div></div>
+    <div class="message erreur" id="m-man" style="position:absolute;bottom:20px;left:0;right:0;text-align:center"></div>
+  </div>
+  <div class="tourner"><div class="ico">↻</div><h2>Tourne ton téléphone</h2><p class="doux">Les photos se prennent à l'horizontale.</p></div>
+</section>
+
+<!-- TÉLÉPHONE : résultat, et page ouverte par le QR code -->
+<section class="vue" id="v-photo" hidden>
+  <div class="page photo-page">
+    <h1 style="font-size:30px">Ta photo Lumaky</h1>
+    <img class="montage" id="img-photo" alt="Montage">
+    <div class="message" id="m-photo"></div>
+    <button class="btn principal" id="b-enregistrer-photo">Enregistrer la photo</button>
+    <a class="btn" id="a-ouvrir-photo" target="_blank" rel="noopener" hidden>Ouvrir l'image</a>
+    <div class="carte" style="margin-top:28px" id="invitation">
+      <h2 style="margin-top:0">À ton tour !</h2>
+      <p class="doux">Fais tes propres photos avec ton téléphone : elles apparaîtront aussi sur l'écran.</p>
+      <button class="btn" id="b-a-ton-tour">Devenir photomaton</button>
+    </div>
+    <button class="btn" id="b-recommencer" hidden style="margin-top:12px">Refaire 3 photos</button>
+  </div>
+</section>
+
+<!-- DIAPORAMA -->
+<section class="vue" id="v-diaporama" hidden>
+  <div class="diapo" id="diapo">
+    <img class="vue-diapo" id="diapo-a" alt="">
+    <img class="vue-diapo" id="diapo-b" alt="">
+    <div class="vide" id="diapo-vide">
+      <div class="qr" id="qr-diapo-vide"></div>
+      <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
+      <p class="doux" id="t-code-diapo-vide"></p>
+    </div>
+    <div class="coin" id="diapo-coin" hidden>
+      <div class="qr" id="qr-diapo"></div>
+      <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
+    </div>
+    <button class="pastille sortie" id="b-quitter-diapo">‹ Quitter</button>
+  </div>
+</section>
+
+<script src="lib/qrcode.js?v=1.1"></script>
+<script>
+(function () {
+'use strict';
+
+// ---------------------------------------------------------------- Réglages de base
+// Adresse du serveur (fichiers PHP sur sypia.net). Les tests peuvent la remplacer.
+var API = 'https://sypia.net/lumaky/api.php';
+try { var apiTest = localStorage.getItem('lumaky.api.v1'); if (apiTest) API = apiTest; } catch (e) {}
+
+var DEFAUT = { compte: 5, resultat: 30, diapo: 10 };
+var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode posé (non réglable)
+var MONTAGE = { l: 1080, h: 1920, marge: 40, haut: 60, ecart: 30, fond: '#ffffff' };
+var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
+
+// ---------------------------------------------------------------- Petits outils
+function $(id) { return document.getElementById(id); }
+function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function baseSite() { return location.origin + location.pathname; }
+function lienSession(code) { return baseSite() + '#s=' + code; }
+function lienPhoto(code, id) { return baseSite() + '#p=' + code + '.' + id; }
+function urlImage(code, id, dl) { return API + '?a=image&code=' + code + '&id=' + id + (dl ? '&dl=1' : ''); }
+var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+
+function memoire() {
+  try { var m = JSON.parse(localStorage.getItem('lumaky.v1') || '{}'); return (m && typeof m === 'object') ? m : {}; }
+  catch (e) { return {}; }
+}
+function memoriser(f) {
+  var m = memoire(); f(m);
+  try { localStorage.setItem('lumaky.v1', JSON.stringify(m)); } catch (e) {}
+}
+function adminConnu(code) { var m = memoire(); return (m.admins && m.admins[code]) || ''; }
+
+function qrSvg(texte) {
+  var q = qrcode(0, 'M'); q.addData(texte); q.make();
+  var n = q.getModuleCount(), b = 2, t = n + b * 2, d = '';
+  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + b) + ' ' + (r + b) + 'h1v1h-1z';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + t + ' ' + t + '" shape-rendering="crispEdges">' +
+    '<rect width="' + t + '" height="' + t + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+}
+
+function appel(action, opts) {
+  opts = opts || {};
+  var url = API + '?a=' + action + (opts.query || '');
+  var init = { method: opts.form ? 'POST' : 'GET', cache: 'no-store' };
+  if (opts.form) { var fd = new FormData(); for (var k in opts.form) fd.append(k, opts.form[k]); init.body = fd; }
+  return fetch(url, init).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) { var e = new Error(j.erreur || ('erreur ' + r.status)); e.statut = r.status; throw e; }
+      return j;
+    });
+  });
+}
+
+function message(id, texte, erreur) { var el = $(id); el.textContent = texte || ''; el.classList.toggle('erreur', !!erreur); }
+function texteErreur(e) {
+  if (e && e.statut === 404) return 'Session introuvable. Vérifie le code.';
+  if (e && e.statut === 413) return 'Image trop lourde pour le serveur.';
+  if (e && e.message && e.statut) return 'Erreur : ' + e.message;
+  return 'Pas de connexion au serveur. Vérifie le réseau et réessaie.';
+}
+
+// Garder l'écran allumé (photomaton et diaporama)
+var verrouEcran = null, veilleVoulue = false;
+function garderEcranAllume(oui) {
+  veilleVoulue = oui;
+  if (oui && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+    navigator.wakeLock.request('screen').then(function (l) { verrouEcran = l; }).catch(function () {});
+  } else if (!oui && verrouEcran) { verrouEcran.release().catch(function () {}); verrouEcran = null; }
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && veilleVoulue) garderEcranAllume(true);
+  if (document.visibilityState === 'visible') verifierVersion();
+});
+
+// ---------------------------------------------------------------- Navigation
+var etat = { code: null, vue: null, occupe: false };
+var sorties = [];   // fonctions de nettoyage de la vue en cours
+
+function montrer(vue) {
+  sorties.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
+  document.querySelectorAll('.vue').forEach(function (v) { v.hidden = v.id !== 'v-' + vue; });
+  document.body.classList.toggle('tel-actif', vue === 'photomaton-tel' || vue === 'manuel');
+  if (vue === 'photomaton-tel') $('v-photomaton').hidden = false;
+  etat.vue = vue;
+  window.scrollTo(0, 0);
+}
+function aller(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+
+function lireHash() {
+  var h = location.hash.replace(/^#/, ''), p = {};
+  h.split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) p[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+  return p;
+}
+
+function route() {
+  var p = lireHash();
+  if (p.p) {
+    var m = /^([A-Z0-9]{6})\.([0-9a-f]{20})$/.exec(p.p);
+    if (m) return vuePhoto(m[1], m[2], null);
+  }
+  var code = (p.s || '').toUpperCase();
+  if (!CODE_RE.test(code)) return vueAccueil();
+  etat.code = code;
+  memoriser(function (m) { m.derniere = code; });
+  switch (p.r) {
+    case 'photomaton': return vuePhotomaton(false);
+    case 'diaporama': return vueDiaporama();
+    case 'telephone': return vueTelephone();
+    case 'reglages': return vueReglages();
+    default: return vueSession();
+  }
+}
+window.addEventListener('hashchange', route);
+document.querySelectorAll('[data-aller]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var v = b.getAttribute('data-aller');
+    aller(v === 'accueil' || !etat.code ? '#' : '#s=' + etat.code);
+  });
+});
+
+// ---------------------------------------------------------------- Accueil
+function vueAccueil() {
+  montrer('accueil');
+  message('m-accueil', '');
+  var d = memoire().derniere;
+  $('reprendre').hidden = !d;
+  if (d) $('b-reprendre').textContent = 'Reprendre la session ' + d;
+}
+$('b-reprendre').addEventListener('click', function () { aller('#s=' + memoire().derniere); });
+$('b-creer').addEventListener('click', function () {
+  var b = this; b.disabled = true; message('m-accueil', 'Création…');
+  appel('creer', { form: { x: 1 } }).then(function (j) {
+    memoriser(function (m) { m.admins = m.admins || {}; m.admins[j.code] = j.admin; m.nouvelle = j.code; });
+    aller('#s=' + j.code);
+  }).catch(function (e) { message('m-accueil', texteErreur(e), true); })
+    .finally(function () { b.disabled = false; });
+});
+function rejoindre() {
+  var code = $('i-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!CODE_RE.test(code)) { message('m-accueil', 'Le code fait 6 caractères.', true); return; }
+  message('m-accueil', 'Recherche…');
+  appel('session', { query: '&code=' + code }).then(function () { aller('#s=' + code); })
+    .catch(function (e) { message('m-accueil', texteErreur(e), true); });
+}
+$('b-rejoindre').addEventListener('click', rejoindre);
+$('i-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') rejoindre(); });
+
+// ---------------------------------------------------------------- Session
+function estTelephone() { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; }
+
+function vueSession() {
+  var code = etat.code;
+  montrer('session');
+  $('t-code').textContent = code;
+  $('qr-session').innerHTML = qrSvg(lienSession(code));
+  var admin = adminConnu(code), m = memoire();
+  $('nouvel-admin').hidden = !(admin && m.nouvelle === code);
+  $('t-admin').textContent = admin;
+  if (m.nouvelle === code) memoriser(function (x) { delete x.nouvelle; });
+  $('b-reglages').hidden = !admin;
+  $('b-reglages-admin').hidden = !!admin;
+  // Sur un téléphone, « Mon téléphone » passe en premier
+  var roles = $('roles'), tel = roles.querySelector('[data-role=telephone]');
+  roles.querySelectorAll('.btn').forEach(function (b) { b.classList.remove('principal'); });
+  if (estTelephone()) { roles.insertBefore(tel, roles.firstChild); tel.classList.add('principal'); }
+  else { roles.insertBefore(roles.querySelector('[data-role=photomaton]'), roles.firstChild); }
+  appel('session', { query: '&code=' + code }).catch(function (e) {
+    if (e.statut === 404) { memoriser(function (x) { if (x.derniere === code) delete x.derniere; }); alert('Cette session n\'existe pas ou plus.'); aller('#'); }
+  });
+}
+document.querySelectorAll('[data-role]').forEach(function (b) {
+  b.addEventListener('click', function () { aller('#s=' + etat.code + '&r=' + b.getAttribute('data-role')); });
+});
+$('b-reglages').addEventListener('click', function () { aller('#s=' + etat.code + '&r=reglages'); });
+$('b-reglages-admin').addEventListener('click', function () { montrer('admin'); $('i-admin').value = ''; message('m-admin', ''); });
+$('b-admin').addEventListener('click', function () {
+  var code = etat.code, admin = $('i-admin').value.trim().toUpperCase();
+  if (!admin) return;
+  appel('admin', { form: { code: code, admin: admin } }).then(function (j) {
+    if (!j.ok) { message('m-admin', 'Code admin incorrect.', true); return; }
+    memoriser(function (m) { m.admins = m.admins || {}; m.admins[code] = admin; });
+    aller('#s=' + code + '&r=reglages');
+  }).catch(function (e) { message('m-admin', texteErreur(e), true); });
+});
+
+// ---------------------------------------------------------------- Réglages
+function vueReglages() {
+  var code = etat.code, admin = adminConnu(code);
+  if (!admin) { aller('#s=' + code); return; }
+  montrer('reglages');
+  $('t-code-r').textContent = code; $('t-code-r2').textContent = code; $('t-admin-r').textContent = admin;
+  message('m-reglages', ''); message('m-zip', '');
+  appel('liste', { query: '&code=' + code }).then(function (j) {
+    $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
+    var n = j.photos.length;
+    $('t-nb-photos').textContent = n === 0 ? 'Aucune photo pour l\'instant.' : (n === 1 ? '1 montage dans la session.' : n + ' montages dans la session.');
+    $('b-zip').disabled = n === 0;
+  }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
+}
+$('b-enregistrer-r').addEventListener('click', function () {
+  var code = etat.code;
+  var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value };
+  message('m-reglages', 'Enregistrement…');
+  appel('reglages', { form: { code: code, admin: adminConnu(code), reglages: JSON.stringify(r) } }).then(function (j) {
+    $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
+    message('m-reglages', 'Enregistré. Les photomatons et diaporamas l\'appliquent tout seuls.');
+  }).catch(function (e) { message('m-reglages', e.statut === 403 ? 'Code admin refusé.' : texteErreur(e), true); });
+});
+$('b-zip').addEventListener('click', function () {
+  var code = etat.code, b = this; b.disabled = true;
+  message('m-zip', 'Préparation…');
+  appel('liste', { query: '&code=' + code }).then(function (j) {
+    var photos = j.photos, fichiers = [], i = 0;
+    function suivant() {
+      if (i >= photos.length) return Promise.resolve();
+      var ph = photos[i];
+      message('m-zip', 'Téléchargement ' + (i + 1) + ' / ' + photos.length + '…');
+      return fetch(urlImage(code, ph.id)).then(function (r) {
+        if (!r.ok) throw new Error('image ' + ph.id);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        i++;
+        fichiers.push({ nom: 'lumaky-' + code + '-' + String(i).padStart(3, '0') + '.jpg', data: new Uint8Array(buf), date: new Date(ph.t * 1000) });
+        return suivant();
+      });
+    }
+    return suivant().then(function () {
+      var blob = creerZip(fichiers);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'lumaky-' + code + '.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      message('m-zip', photos.length + ' photos dans le ZIP.');
+    });
+  }).catch(function (e) { message('m-zip', 'Téléchargement interrompu. ' + texteErreur(e), true); })
+    .finally(function () { b.disabled = false; });
+});
+
+// ZIP sans compression (les JPEG ne se compressent presque pas)
+var TABLE_CRC = (function () {
+  var t = new Uint32Array(256);
+  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(d) { var c = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) c = TABLE_CRC[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function creerZip(fichiers) {
+  var morceaux = [], central = [], decalage = 0, enc = new TextEncoder();
+  fichiers.forEach(function (f) {
+    var nom = enc.encode(f.nom), crc = crc32(f.data), d = f.date;
+    var heure = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    var jour = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    var l = new DataView(new ArrayBuffer(30));
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint16(6, 0x0800, true); l.setUint16(8, 0, true);
+    l.setUint16(10, heure, true); l.setUint16(12, jour, true); l.setUint32(14, crc, true);
+    l.setUint32(18, f.data.length, true); l.setUint32(22, f.data.length, true); l.setUint16(26, nom.length, true); l.setUint16(28, 0, true);
+    morceaux.push(l.buffer, nom, f.data);
+    var c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, heure, true); c.setUint16(14, jour, true); c.setUint32(16, crc, true);
+    c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nom.length, true);
+    c.setUint16(30, 0, true); c.setUint16(32, 0, true); c.setUint16(34, 0, true); c.setUint16(36, 0, true);
+    c.setUint32(38, 0, true); c.setUint32(42, decalage, true);
+    central.push(c.buffer, nom);
+    decalage += 30 + nom.length + f.data.length;
+  });
+  var tailleCentrale = central.reduce(function (s, x) { return s + (x.byteLength || x.length); }, 0);
+  var fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, fichiers.length, true); fin.setUint16(10, fichiers.length, true);
+  fin.setUint32(12, tailleCentrale, true); fin.setUint32(16, decalage, true);
+  return new Blob(morceaux.concat(central, [fin.buffer]), { type: 'application/zip' });
+}
+window.__creerZip = creerZip;
+
+// ---------------------------------------------------------------- Caméra
+var flux = null;
+function arreterCamera() { if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; } }
+function demarrerCamera(video, face) {
+  arreterCamera();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return Promise.reject(new Error('Ce navigateur ne donne pas accès à la caméra (page non sécurisée ?).'));
+  }
+  return navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1080 } }
+  }).then(function (s) {
+    flux = s; video.srcObject = s;
+    video.classList.toggle('miroir', face === 'user');
+    return video.play().catch(function () {}).then(function () { return attendreDimensions(video); });
+  });
+}
+function attendreDimensions(video) {
+  return new Promise(function (r) {
+    (function test() { if (video.videoWidth > 0) r(); else setTimeout(test, 50); })();
+  });
+}
+function erreurCamera(e) {
+  if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'Accès à la caméra refusé. Autorise la caméra pour ce site, puis recharge la page.';
+  if (e && e.name === 'NotFoundError') return 'Aucune caméra trouvée.';
+  return (e && e.message) || 'Caméra indisponible.';
+}
+// Place le cadre 16:9 sur la partie de la vidéo qui sera gardée.
+// La vidéo est affichée en entier (object-fit: contain) : ce qu'on voit est ce qu'on obtient.
+function placerCadre(video, cadre) {
+  var W = video.clientWidth, H = video.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !W) return;
+  var e = Math.min(W / vw, H / vh), lv = vw * e, hv = vh * e;
+  var lc, hc;
+  if (vw / vh > 16 / 9) { hc = vh; lc = vh * 16 / 9; } else { lc = vw; hc = vw * 9 / 16; }
+  lc *= e; hc *= e;
+  cadre.style.width = lc + 'px'; cadre.style.height = hc + 'px';
+  cadre.hidden = Math.abs(lc - lv) < 2 && Math.abs(hc - hv) < 2;
+}
+// Capture une image 16:9 (centrée) depuis la vidéo
+function capturer(video, miroir) {
+  var vw = video.videoWidth, vh = video.videoHeight, sl, sh;
+  if (vw / vh > 16 / 9) { sh = vh; sl = Math.round(vh * 16 / 9); } else { sl = vw; sh = Math.round(vw * 9 / 16); }
+  var c = document.createElement('canvas'); c.width = sl; c.height = sh;
+  var x = c.getContext('2d');
+  if (miroir) { x.translate(sl, 0); x.scale(-1, 1); }
+  x.drawImage(video, (vw - sl) / 2, (vh - sh) / 2, sl, sh, 0, 0, sl, sh);
+  return c;
+}
+// Montage vertical 1080 × 1920 : 3 photos 16:9 empilées sur le fond
+function monter(photos) {
+  var M = MONTAGE, c = document.createElement('canvas'); c.width = M.l; c.height = M.h;
+  var x = c.getContext('2d');
+  x.fillStyle = M.fond; x.fillRect(0, 0, M.l, M.h);
+  var lp = M.l - 2 * M.marge, hp = Math.round(lp * 9 / 16);
+  x.imageSmoothingQuality = 'high';
+  photos.forEach(function (p, i) { x.drawImage(p, M.marge, M.haut + i * (hp + M.ecart), lp, hp); });
+  return new Promise(function (r) { c.toBlob(function (b) { r(b); }, 'image/jpeg', 0.9); });
+}
+function envoyer(code, blob) {
+  var essais = 0;
+  function essai() {
+    essais++;
+    return appel('envoyer', { form: { code: code, image: blob } }).catch(function (e) {
+      if (essais >= 3 || (e.statut && e.statut < 500 && e.statut !== 408)) throw e;
+      return attendre(1500 * essais).then(essai);
+    });
+  }
+  return essai();
+}
+function flash(el) { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+
+// Plein écran (si le navigateur le permet)
+function boutonPleinEcran(b) {
+  var ok = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  b.hidden = !ok;
+  b.onclick = function () {
+    var d = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+  };
+}
+
+// ---------------------------------------------------------------- Photomaton (posé)
+// telephone = true : mode posé sur téléphone (compte fixe, pas de réglages de session)
+var pm = { reglages: DEFAUT, face: 'user', tel: false };
+
+function vuePhotomaton(telephone) {
+  pm.tel = !!telephone;
+  pm.face = telephone ? (memoire().face || 'user') : 'user';
+  montrer(telephone ? 'photomaton-tel' : 'photomaton');
+  etat.occupe = false;
+  $('b-go').hidden = false; $('chiffre-pm').hidden = true; $('travail-pm').hidden = true; $('etape-pm').hidden = true;
+  message('m-pm', '');
+  $('b-camera-pm').hidden = !telephone;
+  if (telephone) $('b-plein-pm').hidden = true; else boutonPleinEcran($('b-plein-pm'));
+  $('info-pm').textContent = telephone ? 'Pose le téléphone, place-toi dans le cadre, puis appuie.' : 'Placez-vous dans le cadre, puis appuyez sur le bouton.';
+  garderEcranAllume(true);
+  sorties.push(function () { arreterCamera(); garderEcranAllume(false); etat.occupe = false; });
+  var video = $('video-pm');
+  demarrerCamera(video, pm.face).then(function () { placerCadre(video, $('cadre-pm')); })
+    .catch(function (e) { message('m-pm', erreurCamera(e), true); $('b-go').hidden = true; });
+  var surRedim = function () { placerCadre(video, $('cadre-pm')); };
+  window.addEventListener('resize', surRedim);
+  sorties.push(function () { window.removeEventListener('resize', surRedim); });
+  if (!telephone) chargerReglages();
+}
+function chargerReglages() {
+  return appel('session', { query: '&code=' + etat.code }).then(function (j) { pm.reglages = j.reglages; })
+    .catch(function () {});
+}
+$('b-camera-pm').addEventListener('click', function () {
+  pm.face = pm.face === 'user' ? 'environment' : 'user';
+  memoriser(function (m) { m.face = pm.face; });
+  var video = $('video-pm');
+  demarrerCamera(video, pm.face).then(function () { placerCadre(video, $('cadre-pm')); })
+    .catch(function (e) { message('m-pm', erreurCamera(e), true); });
+});
+$('b-quitter-pm').addEventListener('click', function () {
+  if (etat.occupe) return;
+  aller('#s=' + etat.code + (pm.tel ? '&r=telephone' : ''));
+});
+
+$('b-go').addEventListener('click', function () {
+  if (etat.occupe) return;
+  if (pm.tel && matchMedia('(orientation: portrait)').matches) return;
+  etat.occupe = true;
+  var vueDepart = etat.vue, code = etat.code, video = $('video-pm');
+  var duree = pm.tel ? TEL_COMPTE : (pm.reglages.compte || DEFAUT.compte);
+  var miroir = pm.face === 'user';
+  $('b-go').hidden = true; $('info-pm').textContent = ''; $('b-camera-pm').disabled = true;
+  var photos = [];
+  var p = (pm.tel ? Promise.resolve() : chargerReglages().then(function () { duree = pm.reglages.compte || DEFAUT.compte; }));
+  function seance(i) {
+    if (etat.vue !== vueDepart) return Promise.reject(new Error('quitté'));
+    if (i >= 3) return Promise.resolve();
+    $('etape-pm').hidden = false; $('etape-pm').textContent = 'Photo ' + (i + 1) + ' / 3';
+    var ch = $('chiffre-pm'); ch.hidden = false;
+    var n = duree;
+    function tic() {
+      if (etat.vue !== vueDepart) return Promise.reject(new Error('quitté'));
+      if (n <= 0) return Promise.resolve();
+      ch.textContent = n; n--;
+      return attendre(1000).then(tic);
+    }
+    return tic().then(function () {
+      ch.hidden = true;
+      photos.push(capturer(video, miroir));
+      flash($('flash-pm'));
+      return attendre(500);
+    }).then(function () { return seance(i + 1); });
+  }
+  p.then(function () { return seance(0); }).then(function () {
+    $('etape-pm').hidden = true; $('travail-pm').hidden = false;
+    return monter(photos);
+  }).then(function (blob) {
+    $('b-camera-pm').disabled = false;
+    if (pm.tel) return finTelephone(code, blob);
+    return afficherResultat(code, blob);
+  }).catch(function (e) {
+    $('b-camera-pm').disabled = false;
+    if (e && e.message === 'quitté') return;
+    etat.occupe = false;
+    message('m-pm', 'Problème : ' + (e && e.message), true);
+    $('b-go').hidden = false; $('travail-pm').hidden = true;
+  });
+});
+
+// Résultat sur le photomaton posé : montage + QR, retour automatique
+function afficherResultat(code, blob) {
+  montrer('resultat');
+  etat.occupe = true;
+  garderEcranAllume(true);
+  sorties.push(function () { garderEcranAllume(false); etat.occupe = false; });
+  var url = URL.createObjectURL(blob);
+  $('img-resultat').src = url;
+  sorties.push(function () { URL.revokeObjectURL(url); });
+  $('qr-resultat').innerHTML = '<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:#111"><span class="attente"></span></div>';
+  $('t-resultat').textContent = 'Envoi de ta photo…';
+  var fini = false, restant = pm.reglages.resultat || DEFAUT.resultat, minuterie = null;
+  function retour() { if (fini) return; fini = true; aller('#s=' + code + '&r=photomaton'); }
+  function decompte() {
+    $('t-retour').textContent = 'Retour à l\'accueil dans ' + restant + ' s';
+    if (restant <= 0) { retour(); return; }
+    restant--; minuterie = setTimeout(decompte, 1000);
+  }
+  sorties.push(function () { clearTimeout(minuterie); fini = true; });
+  $('b-fini').onclick = retour;
+  function tenter() {
+    envoyer(code, blob).then(function (j) {
+      if (fini) return;
+      $('qr-resultat').innerHTML = qrSvg(lienPhoto(code, j.id));
+      $('t-resultat').textContent = 'Scanne pour récupérer ta photo';
+      decompte();
+    }).catch(function (e) {
+      if (fini) return;
+      $('qr-resultat').innerHTML = '<button class="btn principal" id="b-reessayer" style="color:#111">Réessayer l\'envoi</button>';
+      $('t-resultat').textContent = 'L\'envoi a échoué. ' + texteErreur(e);
+      $('b-reessayer').onclick = function () { $('t-resultat').textContent = 'Envoi de ta photo…'; tenter(); };
+      restant = Math.max(restant, 60); clearTimeout(minuterie); decompte();
+    });
+  }
+  $('t-retour').textContent = '';
+  tenter();
+}
+
+// ---------------------------------------------------------------- Téléphone
+function vueTelephone() { montrer('tel'); }
+$('b-mode-pose').addEventListener('click', function () { vuePhotomaton(true); });
+$('b-mode-manuel').addEventListener('click', function () { vueManuel(); });
+
+var man = { face: 'user', photos: [] };
+function vueManuel() {
+  montrer('manuel');
+  man.face = memoire().face || 'user';
+  man.photos = [];
+  etat.occupe = false;
+  $('vignettes').innerHTML = ''; $('etape-man').textContent = 'Photo 1 / 3';
+  $('travail-man').hidden = true; $('b-declencher').disabled = false; message('m-man', '');
+  sorties.push(function () { arreterCamera(); etat.occupe = false; });
+  var video = $('video-man');
+  demarrerCamera(video, man.face).then(function () { placerCadre(video, $('cadre-man')); })
+    .catch(function (e) { message('m-man', erreurCamera(e), true); });
+  var surRedim = function () { placerCadre(video, $('cadre-man')); };
+  window.addEventListener('resize', surRedim);
+  sorties.push(function () { window.removeEventListener('resize', surRedim); });
+}
+$('b-camera-man').addEventListener('click', function () {
+  man.face = man.face === 'user' ? 'environment' : 'user';
+  memoriser(function (m) { m.face = man.face; });
+  var video = $('video-man');
+  demarrerCamera(video, man.face).then(function () { placerCadre(video, $('cadre-man')); })
+    .catch(function (e) { message('m-man', erreurCamera(e), true); });
+});
+$('b-quitter-man').addEventListener('click', function () { if (!etat.occupe) aller('#s=' + etat.code + '&r=telephone'); });
+$('b-declencher').addEventListener('click', function () {
+  if (etat.occupe || man.photos.length >= 3) return;
+  if (matchMedia('(orientation: portrait)').matches) return;
+  var video = $('video-man');
+  if (!video.videoWidth) return;
+  var c = capturer(video, man.face === 'user');
+  man.photos.push(c);
+  flash($('flash-man'));
+  var v = document.createElement('canvas'); v.width = 192; v.height = 108;
+  v.getContext('2d').drawImage(c, 0, 0, 192, 108);
+  $('vignettes').appendChild(v);
+  if (man.photos.length < 3) { $('etape-man').textContent = 'Photo ' + (man.photos.length + 1) + ' / 3'; return; }
+  etat.occupe = true;
+  $('b-declencher').disabled = true; $('etape-man').textContent = 'C\'est dans la boîte !';
+  $('travail-man').hidden = false;
+  var code = etat.code;
+  monter(man.photos).then(function (blob) { return finTelephone(code, blob); })
+    .catch(function (e) { etat.occupe = false; message('m-man', 'Problème : ' + (e && e.message), true); });
+});
+
+// Fin sur téléphone : on montre le montage tout de suite et on l'envoie
+function finTelephone(code, blob) {
+  return vuePhoto(code, null, blob);
+}
+
+// ---------------------------------------------------------------- Page photo (QR code ou fin téléphone)
+function vuePhoto(code, id, blob) {
+  montrer('photo');
+  etat.code = code;
+  var img = $('img-photo'), bEnr = $('b-enregistrer-photo'), aOuvrir = $('a-ouvrir-photo');
+  var urlLocale = blob ? URL.createObjectURL(blob) : null;
+  if (urlLocale) sorties.push(function () { URL.revokeObjectURL(urlLocale); });
+  var nomFichier = 'lumaky-' + code + '.jpg';
+  $('b-recommencer').hidden = !blob;
+  aOuvrir.hidden = true;
+  message('m-photo', '');
+  img.onerror = function () { message('m-photo', 'Photo introuvable. Elle a peut-être été effacée.', true); bEnr.disabled = true; };
+  bEnr.disabled = false;
+  if (blob) {
+    img.src = urlLocale;
+    message('m-photo', 'Envoi vers l\'écran…');
+    envoyer(code, blob).then(function (j) {
+      message('m-photo', 'Ta photo est sur l\'écran !');
+      history.replaceState(null, '', '#p=' + code + '.' + j.id);
+    }).catch(function (e) { message('m-photo', 'L\'envoi vers l\'écran a échoué. ' + texteErreur(e), true); });
+  } else {
+    img.src = urlImage(code, id);
+    aOuvrir.href = urlImage(code, id);
+  }
+  bEnr.onclick = function () {
+    var obtenir = blob ? Promise.resolve(blob) : fetch(urlImage(code, id)).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); });
+    obtenir.then(function (b) {
+      var f = new File([b], nomFichier, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        return navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'AbortError') return; throw e; });
+      }
+      var a = document.createElement('a');
+      a.href = blob ? urlLocale : URL.createObjectURL(b); a.download = nomFichier;
+      document.body.appendChild(a); a.click(); a.remove();
+    }).catch(function () {
+      // Dernier recours : lien de téléchargement direct sur le serveur
+      if (id) { location.href = urlImage(code, id, true); }
+      else { aOuvrir.href = urlLocale; aOuvrir.hidden = false; message('m-photo', 'Ouvre l\'image puis garde-la appuyée pour l\'enregistrer.'); }
+    });
+  };
+}
+$('b-a-ton-tour').addEventListener('click', function () { aller('#s=' + etat.code + '&r=telephone'); });
+$('b-recommencer').addEventListener('click', function () { aller('#s=' + etat.code + '&r=telephone'); });
+
+// ---------------------------------------------------------------- Diaporama
+function vueDiaporama() {
+  var code = etat.code;
+  montrer('diaporama');
+  garderEcranAllume(true);
+  var vivant = true, photos = [], vus = {}, nouvelles = [], index = -1, duree = DEFAUT.diapo;
+  var minuterie = null, poll = null, actif = $('diapo-a'), autre = $('diapo-b');
+  actif.classList.remove('visible'); autre.classList.remove('visible'); actif.removeAttribute('src'); autre.removeAttribute('src');
+  var lien = lienSession(code);
+  $('qr-diapo').innerHTML = qrSvg(lien); $('qr-diapo-vide').innerHTML = qrSvg(lien);
+  $('t-code-diapo').textContent = code; $('t-code-diapo-vide').textContent = 'Code : ' + code;
+  $('diapo-vide').hidden = false; $('diapo-coin').hidden = true;
+  sorties.push(function () { vivant = false; clearTimeout(minuterie); clearTimeout(poll); garderEcranAllume(false); });
+
+  function charger() {
+    if (!vivant) return;
+    appel('liste', { query: '&code=' + code }).then(function (j) {
+      if (!vivant) return;
+      duree = j.reglages.diapo || DEFAUT.diapo;
+      var premiere = photos.length === 0;
+      j.photos.forEach(function (p) {
+        if (vus[p.id]) return;
+        vus[p.id] = true; photos.push(p);
+        if (!premiere) nouvelles.push(p);
+      });
+      if (premiere && photos.length) { index = photos.length - 2; montrerSuivante(); }
+      else if (nouvelles.length && !enTransition) { clearTimeout(minuterie); montrerSuivante(); }
+    }).catch(function () {}).finally(function () { if (vivant) poll = setTimeout(charger, POLL_DIAPO); });
+  }
+  var enTransition = false;
+  function montrerSuivante() {
+    if (!vivant || !photos.length) return;
+    var p;
+    if (nouvelles.length) { p = nouvelles.shift(); index = photos.indexOf(p); }
+    else { index = (index + 1) % photos.length; p = photos[index]; }
+    enTransition = true;
+    var pre = new Image();
+    pre.onload = pre.onerror = function () {
+      if (!vivant) return;
+      autre.src = pre.src;
+      autre.classList.add('visible'); actif.classList.remove('visible');
+      var t = actif; actif = autre; autre = t;
+      $('diapo-vide').hidden = true; $('diapo-coin').hidden = false;
+      enTransition = false;
+      clearTimeout(minuterie);
+      minuterie = setTimeout(montrerSuivante, duree * 1000);
+    };
+    pre.src = urlImage(code, p.id);
+  }
+  window.__diapo = function () { return { photos: photos.length, index: index, duree: duree, src: actif.getAttribute('src') }; };
+  charger();
+}
+// Souris : montrer le bouton Quitter quelques secondes
+(function () {
+  var d = $('diapo'), t = null;
+  d.addEventListener('pointermove', function () { d.classList.add('souris'); clearTimeout(t); t = setTimeout(function () { d.classList.remove('souris'); }, 2500); });
+  d.addEventListener('click', function () { d.classList.add('souris'); clearTimeout(t); t = setTimeout(function () { d.classList.remove('souris'); }, 2500); });
+})();
+$('b-quitter-diapo').addEventListener('click', function (e) { e.stopPropagation(); aller('#s=' + etat.code); });
+
+// ---------------------------------------------------------------- Version
+var versionPage = document.querySelector('meta[name=lumaky-version]').content;
+$('pied').textContent = 'Lumaky · version ' + versionPage;
+var dernierControle = 0;
+function verifierVersion() {
+  if (Date.now() - dernierControle < 60000) return;
+  dernierControle = Date.now();
+  fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+    v = (v || '').trim();
+    if (v && v !== versionPage && !etat.occupe && etat.vue !== 'photo') location.reload();
+  }).catch(function () {});
+}
+setInterval(verifierVersion, 5 * 60000);
+
+route();
+})();
+</script>
+</body>
+</html>

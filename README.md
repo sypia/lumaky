@@ -1,0 +1,44 @@
+# Lumaky
+
+Photomaton à partager : 3 photos en 16:9, montées dans une image verticale 1080 × 1920, récupérables par QR code et affichées en direct dans un diaporama.
+
+## Organisation
+
+- `index.html` : tout le site (accueil, session, photomaton posé, téléphone, diaporama, réglages, page photo). Publié par GitHub Pages.
+- `lib/qrcode.js` : générateur de QR code de Kazuhiko Arase (licence MIT), version 1.4.4.
+- `php/` : le serveur, à envoyer sur sypia.net dans le dossier `lumaky`.
+- `tests/` : tests automatiques (Playwright, fausse caméra).
+
+## Mise en ligne du serveur (FTP)
+
+Envoyer le **contenu** du dossier `php/` dans le dossier `lumaky` de sypia.net :
+
+```
+lumaky/api.php
+lumaky/data/.htaccess
+lumaky/data/index.html
+```
+
+Le dossier `data/` doit être accessible en écriture par PHP (droits 755 en général, 775 si l'hébergeur l'exige). Les sessions et les photos y sont créées automatiquement (`data/sessions/`). Ne pas envoyer `origines_test.php` (tests seulement).
+
+Les origines autorisées à appeler l'API sont en tête de `api.php`.
+
+## Fonctionnement
+
+- Une session a un code de 6 caractères (QR code `#s=CODE`) et un code admin de 8 caractères, gardé sur l'appareil qui l'a créée.
+- Réglages de session (photomatons posés seulement) : compte à rebours (5 s), affichage du résultat (30 s), durée par montage dans le diaporama (10 s).
+- Le diaporama demande les nouvelles photos toutes les 4 s.
+- Le ZIP de toutes les photos est fabriqué dans le navigateur (sans compression).
+
+## Tests
+
+```
+tests/serveurs.sh                 # site sur :8098, copie du PHP sur :8099
+python3 tests/test_parcours.py /tmp
+```
+
+## Publication
+
+```
+./commit.sh "message"
+```

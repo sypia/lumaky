@@ -1,0 +1,9 @@
+{
+  "name": "Lumaky",
+  "short_name": "Lumaky",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
