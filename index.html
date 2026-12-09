@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.5">
+<meta name="lumaky-version" content="1.6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -62,6 +62,12 @@
   .qr svg { width: 100%; height: auto; display: block; }
   .bloc-qr { display: flex; gap: 18px; align-items: center; }
   .bloc-qr .qr { width: 150px; flex: none; }
+  .bloc-qr > div:last-child { min-width: 0; }
+  @media (max-width: 520px) {
+    .bloc-qr { flex-direction: column; text-align: center; gap: 12px; }
+    .bloc-qr .qr { width: 180px; }
+    .code-grand { font-size: 38px; }
+  }
   .roles .btn { justify-content: flex-start; min-height: 72px; text-align: left; }
   .roles .btn small { display: block; font-weight: 400; color: var(--doux); font-size: 14px; }
   .roles .btn.principal small { color: #3a3a3a; }
@@ -119,7 +125,8 @@
   .vignettes canvas { width: 96px; height: 54px; border: 2px solid #fff; border-radius: 4px; background: #222; }
 
   /* Diaporama */
-  .diapo { position: fixed; inset: 0; background: #000; overflow: hidden; cursor: none; }
+  .diapo { position: fixed; inset: 0; background: #000; overflow: hidden; cursor: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .diapo img { -webkit-user-drag: none; }
   .diapo img.vue-diapo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .9s ease; }
   .diapo img.vue-diapo.visible { opacity: 1; }
   .diapo .coin { position: absolute; right: 2.5vmin; bottom: 2.5vmin; background: #fff; color: #111; border-radius: 12px;
@@ -155,7 +162,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.5" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.6" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -334,13 +341,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.5" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.6" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.5" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.6" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -348,7 +355,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.5"></script>
+<script src="lib/qrcode.js?v=1.6"></script>
 <script>
 (function () {
 'use strict';
@@ -363,7 +370,7 @@ var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode p
 var MONTAGE = { l: 1080, h: 1920, marge: 60, haut: 60, ecart: 24, fond: '#ffffff', logoH: 120 };
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.5';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.6';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -968,28 +975,50 @@ function vueDiaporama() {
     }).catch(function () {}).finally(function () { if (vivant) poll = setTimeout(charger, POLL_DIAPO); });
   }
   var enTransition = false;
-  function montrerSuivante() {
+  var jeton = 0;
+  // sens : 1 = suivante, -1 = précédente. Une navigation à la main ignore la file des nouvelles photos.
+  function montrerSuivante(sens, main) {
     if (!vivant || !photos.length) return;
     var p;
-    if (nouvelles.length) { p = nouvelles.shift(); index = photos.indexOf(p); }
-    else { index = (index + 1) % photos.length; p = photos[index]; }
+    if (nouvelles.length && !main) { p = nouvelles.shift(); index = photos.indexOf(p); }
+    else { index = (index + (sens || 1) + photos.length) % photos.length; p = photos[index]; }
     enTransition = true;
+    var mon = ++jeton;
     var pre = new Image();
     pre.onload = pre.onerror = function () {
-      if (!vivant) return;
+      if (!vivant || mon !== jeton) return;
       autre.src = pre.src;
       autre.classList.add('visible'); actif.classList.remove('visible');
       var t = actif; actif = autre; autre = t;
       $('diapo-vide').hidden = true; $('diapo-coin').hidden = false;
       enTransition = false;
       clearTimeout(minuterie);
-      minuterie = setTimeout(montrerSuivante, duree * 1000);
+      minuterie = setTimeout(function () { montrerSuivante(1); }, duree * 1000);
     };
     pre.src = urlImage(code, p.id);
   }
+  naviguerDiapo = function (sens) { if (photos.length > 1) { clearTimeout(minuterie); montrerSuivante(sens, true); } };
+  sorties.push(function () { naviguerDiapo = null; });
   window.__diapo = function () { return { photos: photos.length, index: index, duree: duree, src: actif.getAttribute('src') }; };
   charger();
 }
+// Passer d'une image à l'autre : flèches du clavier, ou glisser du doigt
+var naviguerDiapo = null;
+document.addEventListener('keydown', function (e) {
+  if (!naviguerDiapo) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); naviguerDiapo(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); naviguerDiapo(-1); }
+});
+(function () {
+  var d = $('diapo'), x0 = null, y0 = 0;
+  d.addEventListener('pointerdown', function (e) { x0 = e.clientX; y0 = e.clientY; });
+  d.addEventListener('pointerup', function (e) {
+    if (x0 === null || !naviguerDiapo) return;
+    var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) naviguerDiapo(dx < 0 ? 1 : -1);
+  });
+  d.addEventListener('pointercancel', function () { x0 = null; });
+})();
 // Souris : montrer le bouton Quitter quelques secondes
 (function () {
   var d = $('diapo'), t = null;

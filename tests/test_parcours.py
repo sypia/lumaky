@@ -137,6 +137,16 @@ with sync_playwright() as pw:
     nouvel = api('liste&code=' + code)['photos'][-1]['id']
     d.wait_for_function(f"(window.__diapo().src || '').indexOf('{nouvel}') >= 0", timeout=12000)
     ok(True, 'diaporama : nouvelle photo affichée en direct')
+    i0 = d.evaluate('window.__diapo()')['index']
+    d.keyboard.press('ArrowRight'); time.sleep(0.8)
+    i1 = d.evaluate('window.__diapo()')['index']
+    ok(i1 == (i0 + 1) % 4, f'flèche droite : image suivante ({i0} -> {i1})')
+    d.keyboard.press('ArrowLeft'); time.sleep(0.8)
+    ok(d.evaluate('window.__diapo()')['index'] == i0, 'flèche gauche : image précédente')
+    d.mouse.move(1200, 500); d.mouse.down(); d.mouse.move(700, 520, steps=5); d.mouse.up(); time.sleep(0.8)
+    ok(d.evaluate('window.__diapo()')['index'] == i1, 'glisser vers la gauche : image suivante')
+    d.mouse.move(700, 500); d.mouse.down(); d.mouse.move(1200, 480, steps=5); d.mouse.up(); time.sleep(0.8)
+    ok(d.evaluate('window.__diapo()')['index'] == i0, 'glisser vers la droite : image précédente')
 
     # 7. Invité : pas d'accès aux réglages sans code admin
     ctx4, g = page_neuve(nav, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
