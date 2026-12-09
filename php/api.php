@@ -21,6 +21,8 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // codes admin : sans 0, O, 
 const TAILLE_MAX = 8 * 1024 * 1024;  // 8 Mo par montage chiffré
 const MINI_MAX = 1024 * 1024;        // 1 Mo par miniature chiffrée
 const PHOTOS_MAX = 3000;             // par session
+const DUREE_VIE = 48 * 3600;         // une session et ses photos sont effacées 48 h après la création
+const NETTOYAGE_INTERVALLE = 600;    // on cherche les sessions expirées au plus toutes les 10 minutes
 const ENTETE = 'LMK1';               // début de chaque fichier chiffré (puis 12 octets d'IV, puis AES-GCM)
 const REGLAGES_DEFAUT = [
   'compte' => 5,     // secondes par compte à rebours (photomatons fixes)
@@ -66,12 +68,45 @@ function param_session() {
   return $s;
 }
 
+function expiration($d) { return (int) ($d['expire'] ?? (($d['cree'] ?? 0) + DUREE_VIE)); }
+
 function lire_session($s) {
   $f = dossier_session($s) . '/session.json';
   if (!is_file($f)) { erreur('session introuvable', 404); }
   $d = json_decode(file_get_contents($f), true);
   if (!is_array($d)) { erreur('session illisible', 500); }
+  if (expiration($d) <= time()) { effacer_session($s); erreur('session introuvable', 404); }
   return $d;
+}
+
+// Efface une session et toutes ses photos
+function effacer_session($s) {
+  $dos = dossier_session($s);
+  foreach ([$dos . '/photos', $dos] as $dossier) {
+    foreach (@scandir($dossier) ?: [] as $n) {
+      if ($n !== '.' && $n !== '..' && is_file($dossier . '/' . $n)) { @unlink($dossier . '/' . $n); }
+    }
+    @rmdir($dossier);
+  }
+  return !is_dir($dos);
+}
+
+// Efface les sessions expirées (appelé à chaque requête, mais travaille au plus toutes les 10 minutes)
+function nettoyer_sessions() {
+  if (!is_dir(DOSSIER)) { return; }
+  $marque = DOSSIER . '/.nettoyage';
+  if (is_file($marque) && filemtime($marque) > time() - NETTOYAGE_INTERVALLE) { return; }
+  @touch($marque);
+  foreach (@scandir(DOSSIER) ?: [] as $n) {
+    if (!session_valide($n)) { continue; }
+    $f = DOSSIER . '/' . $n . '/session.json';
+    if (is_file($f)) {
+      $d = json_decode(@file_get_contents($f), true);
+      if (is_array($d) && expiration($d) <= time()) { effacer_session($n); }
+    } elseif (@filemtime(DOSSIER . '/' . $n) < time() - 86400) {
+      effacer_session($n);   // création interrompue
+    }
+  }
 }
 
 function ecrire_json($fichier, $donnees) {
@@ -120,6 +155,7 @@ function fichier_chiffre($champ, $max, $obligatoire) {
 }
 
 $action = $_GET['a'] ?? $_POST['a'] ?? '';
+nettoyer_sessions();
 
 switch ($action) {
 
@@ -134,13 +170,14 @@ switch ($action) {
     $session = [
       'admin' => hash('sha256', 'lumaky:' . $admin),
       'cree' => time(),
+      'expire' => time() + DUREE_VIE,
       'reglages' => REGLAGES_DEFAUT,
       // vertical : 3 photos 16:9 empilées (1080 × 1920) ; horizontal : 3 photos verticales côte à côte (1920 × 1080)
       'format' => (($_POST['format'] ?? '') === 'horizontal') ? 'horizontal' : 'vertical',
     ];
     ecrire_json(dossier_session($s) . '/session.json', $session);
     ecrire_json(dossier_session($s) . '/photos.json', []);
-    repondre(['admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format']]);
+    repondre(['admin' => $admin, 'reglages' => $session['reglages'], 'format' => $session['format'], 'expire' => $session['expire']]);
   }
 
   case 'session': {
@@ -149,6 +186,7 @@ switch ($action) {
     repondre([
       'reglages' => $d['reglages'],
       'format' => $d['format'] ?? 'vertical',
+      'expire' => expiration($d),
       'photos' => count(lister_photos($s)),
     ]);
   }
@@ -219,21 +257,14 @@ switch ($action) {
     $s = param_session();
     $d = lire_session($s);
     if (!admin_ok($d, $_POST['admin'] ?? '')) { erreur('code admin refusé', 403); }
-    $dos = dossier_session($s);
-    foreach ([$dos . '/photos', $dos] as $dossier) {
-      foreach (@scandir($dossier) ?: [] as $n) {
-        if ($n !== '.' && $n !== '..' && is_file($dossier . '/' . $n)) { @unlink($dossier . '/' . $n); }
-      }
-      @rmdir($dossier);
-    }
-    if (is_dir($dos)) { erreur('effacement incomplet', 500); }
+    if (!effacer_session($s)) { erreur('effacement incomplet', 500); }
     repondre(['ok' => true]);
   }
 
   case 'liste': {
     $s = param_session();
     $d = lire_session($s);
-    repondre(['reglages' => $d['reglages'], 'format' => $d['format'] ?? 'vertical', 'photos' => lister_photos($s)]);
+    repondre(['reglages' => $d['reglages'], 'format' => $d['format'] ?? 'vertical', 'expire' => expiration($d), 'photos' => lister_photos($s)]);
   }
 
   case 'image': {

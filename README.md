@@ -39,6 +39,8 @@ Fichier stocké : `LMK1` + 12 octets d'IV + données AES-GCM (`.bin`). Par FTP, 
 
 ## Fonctionnement
 
+- Une session et toutes ses photos sont effacées automatiquement 48 h après sa création (`DUREE_VIE` dans `api.php`, réglable plus tard dans la version pro). Le serveur fait le ménage au fil des requêtes, au plus toutes les 10 minutes : pas besoin de tâche planifiée.
+
 - Une session a un code de 6 caractères (QR code `#s=CODE`) et un code admin de 8 caractères, gardé sur l'appareil qui l'a créée.
 - Réglages de session (photomatons posés seulement) : compte à rebours (5 s), affichage du résultat (30 s), durée par montage dans le diaporama (10 s).
 - Le diaporama demande les nouvelles photos toutes les 4 s. On change d'image avec les flèches gauche et droite, ou en glissant du doigt.
@@ -50,6 +52,7 @@ Fichier stocké : `LMK1` + 12 octets d'IV + données AES-GCM (`.bin`). Par FTP, 
 tests/serveurs.sh                 # site sur :8098, copie du PHP sur :8099
 python3 tests/test_parcours.py /tmp
 python3 tests/test_horizontal.py /tmp
+python3 tests/test_expiration.py
 python3 tests/test_debordements.py /tmp   # rien ne sort de l'écran sur téléphone
 ```
 

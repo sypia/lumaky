@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.11">
+<meta name="lumaky-version" content="1.12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -182,7 +182,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.11" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.12" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : 3 photos, un montage, et tout le monde les retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -212,6 +212,7 @@
           <div class="code-grand" id="t-code"></div>
           <div class="doux petit">Scanne le QR code ou tape ce code pour rejoindre.</div>
           <div class="doux petit" id="t-format" style="margin-top:6px"></div>
+          <div class="doux petit" id="t-expire"></div>
         </div>
       </div>
     </div>
@@ -277,6 +278,7 @@
       <div class="code-grand" id="t-admin-r" style="font-size:30px"></div>
     </div>
     <h2>Fin de la session</h2>
+    <p id="t-expire-r"></p>
     <p class="doux petit">Clôturer efface définitivement toutes les photos et la session. Les QR codes ne marcheront plus, et les photomatons et diaporamas reviendront à l'accueil. Pense à télécharger le ZIP avant.</p>
     <button class="btn danger" id="b-cloturer">Clôturer la session et effacer les photos</button>
     <div class="message" id="m-cloturer"></div>
@@ -361,6 +363,7 @@
     <h1 style="font-size:30px">Ta photo Lumaky</h1>
     <img class="montage" id="img-photo" alt="Montage">
     <div class="message" id="m-photo"></div>
+    <p class="doux petit" id="t-expire-photo"></p>
     <button class="btn principal" id="b-enregistrer-photo">Enregistrer la photo</button>
     <a class="btn" id="a-ouvrir-photo" target="_blank" rel="noopener" hidden>Ouvrir l'image</a>
     <div class="carte" style="margin-top:28px" id="invitation">
@@ -378,13 +381,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.11" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.12" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.11" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.12" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -392,7 +395,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.11"></script>
+<script src="lib/qrcode.js?v=1.12"></script>
 <script>
 (function () {
 'use strict';
@@ -416,7 +419,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.11';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.12';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -520,6 +523,12 @@ function appelS(action, code, opts) {
   return secrets(code).then(function (s) {
     return appel(action, { query: '&s=' + s.id + (opts.query || ''), form: opts.form });
   });
+}
+
+// Date d'effacement automatique, au format suisse : « 11.12.2026 à 11:50 »
+function dateEffacement(ts) {
+  var d = new Date(ts * 1000), z = function (n) { return ('0' + n).slice(-2); };
+  return z(d.getDate()) + '.' + z(d.getMonth() + 1) + '.' + d.getFullYear() + ' à ' + z(d.getHours()) + ':' + z(d.getMinutes());
 }
 
 function message(id, texte, erreur) { var el = $(id); el.textContent = texte || ''; el.classList.toggle('erreur', !!erreur); }
@@ -668,7 +677,11 @@ function vueSession() {
   var f = (memoire().formats || {})[code];
   function ecrireFormat(f) { $('t-format').textContent = f === 'horizontal' ? 'Format horizontal : 3 photos verticales côte à côte' : 'Format vertical : 3 photos horizontales empilées'; }
   $('t-format').textContent = ''; if (f) ecrireFormat(f);
-  appelS('session', code).then(function (j) { noterFormat(code, j.format); ecrireFormat(j.format); }).catch(function (e) {
+  $('t-expire').textContent = '';
+  appelS('session', code).then(function (j) {
+    noterFormat(code, j.format); ecrireFormat(j.format);
+    if (j.expire) $('t-expire').textContent = 'Effacement automatique le ' + dateEffacement(j.expire);
+  }).catch(function (e) {
     if (e.statut === 404) sessionFinie(code);
   });
 }
@@ -695,7 +708,9 @@ function vueReglages() {
   $('t-code-r').textContent = code; $('t-code-r2').textContent = code; $('t-admin-r').textContent = admin;
   message('m-reglages', ''); message('m-zip', ''); message('m-cloturer', '');
   confirmeCloture = false; $('b-cloturer').disabled = false; $('b-cloturer').textContent = 'Clôturer la session et effacer les photos';
+  $('t-expire-r').textContent = '';
   appelS('liste', code).then(function (j) {
+    if (j.expire) $('t-expire-r').textContent = 'La session et toutes ses photos seront effacées automatiquement le ' + dateEffacement(j.expire) + ' (48 heures après sa création).';
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     afficherGalerie(code, j.photos);
   }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
@@ -1159,6 +1174,10 @@ function vuePhoto(code, id, m) {
   img.onload = function () { img.classList.toggle('paysage', img.naturalWidth > img.naturalHeight); };
   img.onerror = null;
   bEnr.disabled = !m;
+  $('t-expire-photo').textContent = '';
+  appelS('session', code).then(function (j) {
+    if (j.expire && etat.vue === 'photo') $('t-expire-photo').textContent = 'Pense à l\'enregistrer : elle sera effacée le ' + dateEffacement(j.expire) + '.';
+  }).catch(function () {});
   if (m) {
     poserImage(m.blob);
     message('m-photo', 'Envoi vers l\'écran…');
