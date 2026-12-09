@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.17">
+<meta name="lumaky-version" content="1.18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -222,7 +222,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.17" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.18" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -355,7 +355,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.17" alt="Lumaky">
+      <img src="logo.png?v=1.18" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -427,10 +427,12 @@
     <p class="doux petit" id="t-expire-photo"></p>
     <button class="btn principal" id="b-enregistrer-photo">Enregistrer la photo</button>
     <a class="btn" id="a-ouvrir-photo" target="_blank" rel="noopener" hidden>Ouvrir l'image</a>
+    <button class="btn" id="b-partager-photo" disabled>Partager le lien</button>
+    <input type="text" id="i-lien-photo" readonly hidden style="margin-top:12px;font-size:15px">
     <div class="carte" style="margin-top:28px" id="invitation">
       <h2 style="margin-top:0">À ton tour !</h2>
       <p class="doux">Fais tes propres photos avec ton téléphone : elles apparaîtront aussi sur l'écran.</p>
-      <button class="btn" id="b-a-ton-tour">Devenir photomaton</button>
+      <button class="btn" id="b-a-ton-tour">Rejoindre la session et faire mes photos</button>
     </div>
     <button class="btn" id="b-recommencer" hidden style="margin-top:12px">Refaire 3 photos</button>
   </div>
@@ -442,13 +444,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.17" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.18" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.17" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.18" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -459,7 +461,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.17"></script>
+<script src="lib/qrcode.js?v=1.18"></script>
 <script>
 (function () {
 'use strict';
@@ -515,7 +517,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.17';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.18';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -1425,6 +1427,7 @@ function vuePhoto(code, id, m) {
   montrer('photo');
   etat.code = code;
   var img = $('img-photo'), bEnr = $('b-enregistrer-photo'), aOuvrir = $('a-ouvrir-photo');
+  partage.code = code; partage.id = id; $('b-partager-photo').disabled = !id; $('i-lien-photo').hidden = true;
   var blob = m ? m.blob : null, urlLocale = null;
   function poserImage(b) {
     blob = b; urlLocale = URL.createObjectURL(b);
@@ -1450,6 +1453,7 @@ function vuePhoto(code, id, m) {
     envoyer(code, m).then(function (j) {
       message('m-photo', 'Ta photo est sur l\'écran !');
       history.replaceState(null, '', '#p=' + code + '.' + j.id);
+      if (etat.vue === 'photo') { partage.code = code; partage.id = j.id; $('b-partager-photo').disabled = false; }
     }).catch(function (e) { message('m-photo', 'L\'envoi vers l\'écran a échoué. ' + texteErreur(e), true); });
   } else {
     message('m-photo', 'Chargement…');
@@ -1476,6 +1480,20 @@ function vuePhoto(code, id, m) {
     });
   };
 }
+// Partager le lien de la photo : il ouvre cette même page (la photo, puis l'invitation à rejoindre la session)
+var partage = { code: null, id: null };
+$('b-partager-photo').addEventListener('click', function () {
+  if (!partage.id) return;
+  var url = lienPhoto(partage.code, partage.id), champ = $('i-lien-photo');
+  function montrerLien(texte) { champ.value = url; champ.hidden = false; champ.select(); message('m-photo', texte); }
+  if (navigator.share) {
+    navigator.share({ title: 'Ma photo Lumaky', text: 'Regarde ma photo, et viens faire les tiennes !', url: url })
+      .catch(function (e) { if (!e || e.name !== 'AbortError') montrerLien('Copie le lien ci-dessous pour le partager.'); });
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function () { montrerLien('Lien copié : colle-le où tu veux.'); },
+      function () { montrerLien('Copie le lien ci-dessous pour le partager.'); });
+  } else montrerLien('Copie le lien ci-dessous pour le partager.');
+});
 $('b-a-ton-tour').addEventListener('click', function () { aller('#s=' + etat.code + '&r=telephone'); });
 $('b-recommencer').addEventListener('click', function () { aller('#s=' + etat.code + '&r=telephone'); });
 
