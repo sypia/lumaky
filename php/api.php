@@ -29,8 +29,11 @@ const REGLAGES_DEFAUT = [
   'resultat' => 30,  // secondes d'affichage du résultat
   'diapo' => 10,     // secondes par montage dans le diaporama
   'scan' => 10,      // secondes de descente de la ligne (mode scanner)
+  'theme' => 'blanc', // thème des montages (couleur du fond et du logo)
 ];
-// Modes de prise : vertical (3 photos 16:9 empilées, 1080 × 1920), horizontal (3 photos verticales, 1920 × 1080),
+// Thèmes de la version gratuite (les couleurs sont dans index.html)
+const THEMES = ['blanc', 'creme', 'noir', 'nuit', 'orange', 'turquoise'];
+// Modes de prise : vertical (3 photos empilées, 1250 × 2000), horizontal (3 photos verticales, 1920 × 1080),
 // cadavre (cadavre exquis, 4 bandes, 1080 × 1920), scanner (ligne qui descend, 1080 × 1920)
 const MODES = ['vertical', 'horizontal', 'cadavre', 'scanner'];
 const REGLAGES_BORNES = [
@@ -144,6 +147,7 @@ function nettoyer_reglages($entree, $actuels) {
       $r[$cle] = max($bornes[0], min($bornes[1], $v));
     }
   }
+  if (isset($entree['theme']) && in_array($entree['theme'], THEMES, true)) { $r['theme'] = $entree['theme']; }
   return $r;
 }
 

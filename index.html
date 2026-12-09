@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="lumaky-version" content="1.21">
+<meta name="lumaky-version" content="1.22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -99,6 +99,13 @@
   .ecran video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .ecran video.miroir { transform: scaleX(-1); }
   /* Cases à cocher des modes */
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .themes button { background: var(--surface); border: 1px solid var(--trait); border-radius: 14px; color: var(--texte); font: inherit;
+    font-size: 14px; padding: 10px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .themes button.choisi { border-color: var(--accent); }
+  .pastille-theme { width: 46px; height: 74px; border-radius: 4px; padding: 5px 5px 0; display: flex; flex-direction: column; gap: 3px; box-sizing: border-box; outline: 1px solid rgba(255,255,255,.15); }
+  .pastille-theme i { display: block; height: 15px; background: #8a8f98; border-radius: 1px; }
+  .pastille-theme em { display: block; width: 18px; height: 4px; border-radius: 2px; margin: 5px auto 0; }
   .choix-modes { display: grid; gap: 10px; }
   .choix-modes label { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon);
     background: var(--surface); cursor: pointer; }
@@ -243,7 +250,7 @@
 <!-- ACCUEIL -->
 <section class="vue" id="v-accueil" hidden>
   <div class="page">
-    <h1 class="titre-logo"><img src="logo.png?v=1.21" alt="Lumaky" width="160" height="80"></h1>
+    <h1 class="titre-logo"><img src="logo.png?v=1.22" alt="Lumaky" width="160" height="80"></h1>
     <p class="doux">Le photomaton à partager : chacun fait son montage photo, et tout le monde le retrouve sur l'écran.</p>
     <div id="reprendre" hidden>
       <button class="btn principal" id="b-reprendre"></button>
@@ -320,6 +327,8 @@
     <div class="reglage"><label for="r-compte">Compte à rebours (secondes)</label><input type="number" id="r-compte" min="1" max="30" inputmode="numeric"></div>
     <div class="reglage"><label for="r-resultat">Affichage du résultat (secondes)</label><input type="number" id="r-resultat" min="5" max="600" inputmode="numeric"></div>
     <div class="reglage"><label for="r-diapo">Diaporama : durée par montage (secondes)</label><input type="number" id="r-diapo" min="2" max="120" inputmode="numeric"></div>
+    <h2 style="font-size:18px">Thème des montages</h2>
+    <div class="themes" id="themes-reglages"></div>
     <h2 style="font-size:18px">Modes acceptés</h2>
     <div class="choix-modes" id="modes-reglages"></div>
     <div class="reglage" id="reglage-scan" hidden><label for="r-scan">Scanner : durée de la descente (secondes)</label><input type="number" id="r-scan" min="3" max="60" inputmode="numeric"></div>
@@ -376,7 +385,7 @@
     </div>
     <div class="info-attente" id="info-pm"></div>
     <div class="attente-pm" id="attente-pm" hidden>
-      <img src="logo.png?v=1.21" alt="Lumaky">
+      <img src="logo.png?v=1.22" alt="Lumaky">
       <h2 id="t-attente-pm">Choisis ton mode</h2>
       <div class="boutons-modes" id="boutons-modes"></div>
     </div>
@@ -465,13 +474,13 @@
     <img class="vue-diapo" id="diapo-a" alt="">
     <img class="vue-diapo" id="diapo-b" alt="">
     <div class="vide" id="diapo-vide">
-      <img class="logo-vide" src="logo.png?v=1.21" alt="Lumaky">
+      <img class="logo-vide" src="logo.png?v=1.22" alt="Lumaky">
       <div class="qr" id="qr-diapo-vide"></div>
       <p>Les photos apparaîtront ici.<br>Scanne pour participer !</p>
       <p class="doux" id="t-code-diapo-vide"></p>
     </div>
     <div class="coin" id="diapo-coin" hidden>
-      <img class="logo-coin" src="logo.png?v=1.21" alt="Lumaky">
+      <img class="logo-coin" src="logo.png?v=1.22" alt="Lumaky">
       <div class="qr" id="qr-diapo"></div>
       <div class="t">Scanne pour participer<br><span id="t-code-diapo"></span></div>
     </div>
@@ -482,7 +491,7 @@
   </div>
 </section>
 
-<script src="lib/qrcode.js?v=1.21"></script>
+<script src="lib/qrcode.js?v=1.22"></script>
 <script>
 (function () {
 'use strict';
@@ -492,7 +501,32 @@
 var API = 'https://sypia.net/lumaky/api.php';
 try { var apiTest = localStorage.getItem('lumaky.api.v1'); if (apiTest) API = apiTest; } catch (e) {}
 
-var DEFAUT = { compte: 5, resultat: 30, diapo: 10, scan: 10 };
+var DEFAUT = { compte: 5, resultat: 30, diapo: 10, scan: 10, theme: 'blanc' };
+// Thèmes des montages (version gratuite) : couleur du fond, et couleur du logo (null = logo d'origine)
+var THEMES = [
+  { id: 'blanc', nom: 'Blanc', fond: '#ffffff', logo: null },
+  { id: 'creme', nom: 'Crème', fond: '#f3ead9', logo: null },
+  { id: 'noir', nom: 'Noir', fond: '#141414', logo: '#ffffff' },
+  { id: 'nuit', nom: 'Bleu nuit', fond: '#16213e', logo: '#ffffff' },
+  { id: 'orange', nom: 'Orange', fond: '#e8833a', logo: '#ffffff' },
+  { id: 'turquoise', nom: 'Turquoise', fond: '#17b1b9', logo: '#ffffff' }
+];
+function themeActuel() { return THEMES.filter(function (t) { return t.id === etat.theme; })[0] || THEMES[0]; }
+// Logo recoloré (pour les fonds foncés ou colorés), gardé en mémoire
+var logosColores = {};
+function logoPour(couleur) {
+  return logoMontage.then(function (logo) {
+    if (!logo || !couleur) return logo;
+    if (!logosColores[couleur]) {
+      var c = document.createElement('canvas'); c.width = logo.naturalWidth; c.height = logo.naturalHeight;
+      var x = c.getContext('2d'); x.drawImage(logo, 0, 0);
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = couleur; x.fillRect(0, 0, c.width, c.height);
+      c.naturalWidth = c.width; c.naturalHeight = c.height;
+      logosColores[couleur] = c;
+    }
+    return logosColores[couleur];
+  });
+}
 var TEL_SCAN = 10;               // durée de la descente du scanner sur téléphone (non réglable)
 var PREPARATION = 3;             // secondes entre l'allumage de la caméra et le 1er compte à rebours (photomaton posé)
 var TEL_COMPTE = 5;              // compte à rebours des téléphones en mode posé (non réglable)
@@ -540,7 +574,7 @@ function formatActuel() { return FORMATS[etat.format] ? etat.format : 'vertical'
 function ratioPhoto() { return FORMATS[formatActuel()].ratio; }
 // Logo en bas du montage (provisoire : PNG 240 × 120, réduit pour rester net)
 var logoMontage = new Promise(function (r) {
-  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.21';
+  var i = new Image(); i.onload = function () { r(i); }; i.onerror = function () { r(null); }; i.src = 'logo.png?v=1.22';
 });
 var POLL_DIAPO = 4000;           // le diaporama demande les nouvelles photos toutes les 4 s
 
@@ -727,7 +761,7 @@ document.querySelectorAll('[data-aller]').forEach(function (b) {
 // Format de la session : gardé en mémoire, sinon demandé au serveur
 // Modes acceptés par la session : demandés au serveur (ils peuvent changer dans les réglages)
 function avecModes(code, suite) {
-  appelS('session', code).then(function (j) { noterModes(j.modes); suite(); })
+  appelS('session', code).then(function (j) { noterModes(j.modes); etat.theme = (j.reglages && j.reglages.theme) || DEFAUT.theme; suite(); })
     .catch(function (e) { if (e.statut === 404) sessionFinie(code); else { noterModes(etat.modes); suite(); } });
 }
 function noterModes(modes) {
@@ -836,6 +870,7 @@ function vueReglages() {
     if (j.expire) $('t-expire-r').textContent = 'La session et toutes ses photos seront effacées automatiquement le ' + dateEffacement(j.expire) + ' (48 heures après sa création).';
     $('r-compte').value = j.reglages.compte; $('r-resultat').value = j.reglages.resultat; $('r-diapo').value = j.reglages.diapo;
     $('r-scan').value = j.reglages.scan || DEFAUT.scan; noterModes(j.modes);
+    choisirThemeReglages(j.reglages.theme || DEFAUT.theme);
     remplirChoixModes($('modes-reglages'), etat.modes); majReglageScan();
     afficherGalerie(code, j.photos);
   }).catch(function (e) { message('m-reglages', texteErreur(e), true); });
@@ -900,10 +935,22 @@ $('b-vision-suppr').addEventListener('click', function () {
 });
 function majReglageScan() { $('reglage-scan').hidden = modesCoches($('modes-reglages')).indexOf('scanner') < 0; }
 $('modes-reglages').addEventListener('change', majReglageScan);
+// Choix du thème : une pastille par thème, avec un petit aperçu du montage
+var themeReglages = DEFAUT.theme;
+function choisirThemeReglages(id) {
+  themeReglages = id;
+  document.querySelectorAll('#themes-reglages button').forEach(function (b) { b.classList.toggle('choisi', b.getAttribute('data-theme') === id); });
+}
+THEMES.forEach(function (t) {
+  var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-theme', t.id);
+  b.innerHTML = '<span class="pastille-theme" style="background:' + t.fond + '"><i></i><i></i><i></i><em style="background:' + (t.logo || '#b74252') + '"></em></span>' + t.nom;
+  b.addEventListener('click', function () { choisirThemeReglages(t.id); });
+  $('themes-reglages').appendChild(b);
+});
 $('b-enregistrer-r').addEventListener('click', function () {
   var code = etat.code, modes = modesCoches($('modes-reglages'));
   if (!modes.length) { message('m-reglages', 'Coche au moins un mode.', true); return; }
-  var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value, scan: +$('r-scan').value };
+  var r = { compte: +$('r-compte').value, resultat: +$('r-resultat').value, diapo: +$('r-diapo').value, scan: +$('r-scan').value, theme: themeReglages };
   message('m-reglages', 'Enregistrement…');
   appelS('reglages', code, { form: { admin: adminConnu(code), reglages: JSON.stringify(r), modes: modes.join(',') } }).then(function (j) {
     noterModes(j.modes);
@@ -1103,7 +1150,8 @@ function scanner(video, miroir, duree, z, encore) {
 function monter(photos) {
   var M = MONTAGE, F = FORMATS[formatActuel()], c = document.createElement('canvas'); c.width = F.l; c.height = F.h;
   var x = c.getContext('2d');
-  x.fillStyle = M.fond; x.fillRect(0, 0, F.l, F.h);
+  var T = themeActuel();
+  x.fillStyle = T.fond; x.fillRect(0, 0, F.l, F.h);
   x.imageSmoothingQuality = 'high';
   var basPhotos;
   if (estScanner()) {
@@ -1127,7 +1175,7 @@ function monter(photos) {
     photos.forEach(function (p, i) { x.drawImage(p, mv, mv + i * (hv + M.ecart), lv, hv); });
     basPhotos = mv + 3 * hv + 2 * M.ecart;
   }
-  return logoMontage.then(function (logo) {
+  return logoPour(T.logo).then(function (logo) {
     if (logo) {
       var h = Math.min(F.logoH || M.logoH, logo.naturalHeight), l = Math.round(logo.naturalWidth * h / logo.naturalHeight);
       x.drawImage(logo, Math.round((F.l - l) / 2), Math.round(basPhotos + (F.h - basPhotos - h) / 2), l, h);
@@ -1236,6 +1284,7 @@ function choisirModePhotomaton(id) {
 function chargerReglages() {
   return appelS('session', etat.code).then(function (j) {
     pm.reglages = j.reglages;
+    etat.theme = j.reglages.theme || DEFAUT.theme;
     var avant = etat.modes.join(',');
     noterModes(j.modes);
     if (!pm.tel && !$('attente-pm').hidden && avant !== etat.modes.join(',')) dessinerBoutonsModes();

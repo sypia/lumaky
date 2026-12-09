@@ -10,6 +10,8 @@ Quatre modes. À la création de la session, on coche ceux que les invités pour
 
 Marges de 60 px, bande blanche en bas avec le logo, façon Polaroid (environ 190 px en vertical, 140 px en horizontal).
 
+Thèmes (réglages de la session) : Blanc, Crème, Noir, Bleu nuit, Orange, Turquoise. Ils changent la couleur du fond et du logo (blanc sur les fonds foncés ou colorés). Version payante prévue : retirer le logo et importer ses propres images de fond et de premier plan.
+
 ## Organisation
 
 - `index.html` : tout le site (accueil, session, photomaton posé, téléphone, diaporama, réglages, page photo). Publié par GitHub Pages.
@@ -60,6 +62,7 @@ python3 tests/test_horizontal.py /tmp
 python3 tests/test_cadavre.py /tmp
 python3 tests/test_scanner.py /tmp
 python3 tests/test_modes.py /tmp
+python3 tests/test_themes.py /tmp
 python3 tests/test_expiration.py
 python3 tests/test_debordements.py /tmp   # rien ne sort de l'écran sur téléphone
 ```
